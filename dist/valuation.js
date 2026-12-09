@@ -1,0 +1,17 @@
+(() => {
+  const dialog=document.createElement('dialog');
+  dialog.className='valuation-dialog';
+  dialog.setAttribute('aria-labelledby','valuation-title');
+  dialog.innerHTML='<h2 id="valuation-title">Atualizar valor</h2><p id="valuation-name"></p><form><label>Valor total atual <input id="valuation-value" type="number" min="0" step="0.01" inputmode="decimal" required></label><label>Data da avaliação <input id="valuation-date" type="date" required></label><p class="valuation-error" role="alert" hidden></p><div class="valuation-actions"><button type="button" class="ghost-btn" data-cancel>Cancelar</button><button type="submit" class="primary-btn">Guardar valor</button></div></form>';
+  document.body.appendChild(dialog);
+  const form=dialog.querySelector('form'), value=dialog.querySelector('#valuation-value'), date=dialog.querySelector('#valuation-date'), error=dialog.querySelector('.valuation-error');
+  let selectedId=null;
+  const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+  function makeButtons(){document.querySelectorAll('#holdings-body tr').forEach(row=>{const edit=row.querySelector('[data-edit]'), name=row.querySelector('.asset div');if(!edit||!name||name.querySelector('.valuation-trigger'))return;const position=state.positions.find(x=>x.id===edit.dataset.edit);if(!position)return;const button=document.createElement('button');button.type='button';button.className='valuation-trigger';button.dataset.valuation=position.id;button.setAttribute('aria-label','Atualizar valor de '+position.name);while(name.firstChild)button.appendChild(name.firstChild);name.appendChild(button)})}
+  const oldRender=render;
+  render=function(){oldRender();makeButtons()};
+  document.querySelector('#holdings-body').addEventListener('click',event=>{const button=event.target.closest('[data-valuation]');if(!button)return;const position=state.positions.find(x=>x.id===button.dataset.valuation);if(!position)return;selectedId=position.id;dialog.querySelector('#valuation-name').textContent=position.name+' · Valor total da posição';value.value=position.current;date.value=today();error.hidden=true;dialog.showModal();value.focus();value.select()});
+  dialog.querySelector('[data-cancel]').addEventListener('click',()=>dialog.close());
+  form.addEventListener('submit',event=>{event.preventDefault();const position=state.positions.find(x=>x.id===selectedId);if(!position){error.textContent='Este ativo já não está disponível.';error.hidden=false;return}const amount=Number(value.value);if(value.value===''||!Number.isFinite(amount)||amount<0||!date.value){error.textContent='Introduz um valor válido e uma data.';error.hidden=false;return}position.current=amount;position.date=date.value;state.history=state.history||[];state.history.unshift({title:'Atualizado · '+position.name,detail:'Avaliação manual',value:amount,date:date.value,total:state.positions.reduce((sum,x)=>sum+Number(x.current||0),0)});state.history=state.history.slice(0,20);save();dialog.close();render();toast('Valor atualizado')});
+  makeButtons();
+})();
