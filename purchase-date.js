@@ -1,0 +1,14 @@
+const purchaseDateInput=document.createElement('input');
+purchaseDateInput.id='asset-purchase-date';
+purchaseDateInput.type='date';
+purchaseDateInput.required=true;
+const purchaseDateLabel=document.createElement('label');
+purchaseDateLabel.textContent='Data de compra';
+purchaseDateLabel.appendChild(purchaseDateInput);
+const updateDateInput=document.querySelector('#asset-date');
+if(updateDateInput)updateDateInput.closest('label').before(purchaseDateLabel);
+const purchaseOriginalOpen=openModal;
+openModal=function(id){purchaseOriginalOpen(id);const item=id?state.positions.find(p=>p.id===id):null;purchaseDateInput.value=item?.purchaseDate||item?.date||new Date().toISOString().slice(0,10)};
+const purchaseForm=document.querySelector('#position-form');
+const purchaseOriginalSubmit=purchaseForm.onsubmit;
+purchaseForm.onsubmit=e=>{purchaseOriginalSubmit(e);const id=document.querySelector('#position-id').value;const item=id?state.positions.find(p=>p.id===id):state.positions[0];if(item){item.purchaseDate=purchaseDateInput.value;save();render()}};
