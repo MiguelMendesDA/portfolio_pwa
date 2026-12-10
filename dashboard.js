@@ -4,6 +4,12 @@
   const last=document.querySelector('#last-updated');
   const hint=document.createElement('span');hint.className='chart-hint';document.querySelector('.total-card').appendChild(hint);
   let filter='all';
+  const toolbar=document.createElement('div');toolbar.className='asset-toolbar';toolbar.innerHTML='<label>Pesquisar ativos<input type="search" placeholder="Nome, setor ou símbolo" aria-label="Pesquisar ativos"></label><label>Ordenar<select aria-label="Ordenar ativos"><option value="name">Nome A–Z</option><option value="value">Maior valor atual</option><option value="gain">Maior ganho</option></select></label>';
+  document.querySelector('.filter-row').before(toolbar);
+  const search=toolbar.querySelector('input'),sort=toolbar.querySelector('select');
+  const results=document.createElement('p');results.className='asset-results';results.setAttribute('role','status');toolbar.after(results);
+  const normalise=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  search.oninput=()=>updateDashboard();sort.onchange=()=>updateDashboard();
   const filters=[...document.querySelectorAll('.filter-row .filter')];
   const original=render;
   function updateDashboard(){
@@ -15,7 +21,11 @@
     ['#total-gain','#variation-value','#variation-chip'].forEach(sel=>document.querySelector(sel).classList.toggle('negative',current<invested));
     const points=(state.history||[]).filter(x=>Number.isFinite(x.total));
     hint.textContent=points.length<2?'Histórico insuficiente':'';
-    document.querySelectorAll('#holdings-body tr').forEach(row=>{const btn=row.querySelector('[data-edit]');const pos=btn&&state.positions.find(x=>x.id===btn.dataset.edit);row.hidden=!!pos&&filter!=='all'&&pos.type!==filter});
+    const body=document.querySelector('#holdings-body');let visible=0;
+    const rows=[...body.querySelectorAll('tr')].map(row=>({row,pos:state.positions.find(x=>x.id===row.querySelector('[data-edit]')?.dataset.edit)}));
+    rows.sort((a,b)=>{if(!a.pos||!b.pos)return 0;if(sort.value==='value')return Number(b.pos.current)-Number(a.pos.current);if(sort.value==='gain')return (b.pos.current-b.pos.invested)-(a.pos.current-a.pos.invested);return a.pos.name.localeCompare(b.pos.name,'pt')});
+    rows.forEach(({row,pos})=>{row.hidden=!!pos&&((filter!=='all'&&pos.type!==filter)||!normalise([pos.name,pos.ticker,pos.sector].join(' ')).includes(normalise(search.value)));if(pos&&!row.hidden)visible++;body.appendChild(row)});
+    results.textContent=state.positions.length?(visible?visible+' de '+state.positions.length+' ativos':'Nenhum ativo corresponde à pesquisa ou ao filtro.'): 'Este portfólio ainda não tem ativos. Usa “Adicionar posição” para começar.';
   }
   render=function(){original();updateDashboard()};
   filters.forEach((button,i)=>button.addEventListener('click',()=>{filter=['all','stock','insurance','cash','apartment'][i];filters.forEach(x=>x.classList.toggle('active',x===button));updateDashboard()}));
