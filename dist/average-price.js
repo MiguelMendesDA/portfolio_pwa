@@ -21,6 +21,9 @@
         cell.textContent=valid?new Intl.NumberFormat('pt-PT',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:4}).format(invested/units):'—';
         cell.title=valid?'Capital investido restante ÷ UP registadas':'Preço médio indisponível: quantidade de UP não registada';
         row.insertBefore(cell,row.lastElementChild.previousElementSibling);
+        const headers=[...row.closest('table').querySelectorAll('thead th')];
+        [...row.cells].forEach((td,i)=>{td.dataset.label=headers[i]?.textContent||''});
+        edit.textContent='Editar';edit.setAttribute('aria-label','Editar '+position.name);
       });
     }
   }
