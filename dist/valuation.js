@@ -6,6 +6,24 @@
   document.body.appendChild(dialog);
   const form=dialog.querySelector('form'), value=dialog.querySelector('#valuation-value'), date=dialog.querySelector('#valuation-date'), error=dialog.querySelector('.valuation-error');
   let selectedId=null;
+  function removeAsset(id){
+    if(combinedView){toast('Seleciona primeiro o portfólio do ativo.');return false}
+    const position=state.positions.find(x=>x.id===id);
+    if(!position)return false;
+    if(!confirm('Eliminar “'+position.name+'” de “'+activePortfolio().name+'”? O ativo e as suas operações serão removidos. O histórico de avaliações anteriores será mantido.'))return false;
+    const previous=state.positions;
+    state.positions=state.positions.filter(x=>x.id!==id);
+    try{save()}catch(error){state.positions=previous;activePortfolio().positions=previous;toast('Não foi possível guardar a eliminação.');return false}
+    render();toast('Ativo eliminado');return true;
+  }
+  const remove=document.createElement('button');remove.type='button';remove.className='ghost-btn danger-btn';remove.textContent='Eliminar ativo';
+  dialog.querySelector('.valuation-actions').prepend(remove);
+  remove.onclick=()=>{if(removeAsset(selectedId))dialog.close()};
+  const editRemove=remove.cloneNode(true);
+  document.querySelector('#position-form .form-actions').prepend(editRemove);
+  const previousOpen=openModal;
+  openModal=function(id){previousOpen(id);editRemove.hidden=!state.positions.some(x=>x.id===id)};
+  editRemove.onclick=()=>{if(removeAsset(document.querySelector('#position-id').value))closeModal()};
   const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
   function makeButtons(){document.querySelectorAll('#holdings-body tr').forEach(row=>{const edit=row.querySelector('[data-edit]'), name=row.querySelector('.asset div');if(!edit||!name||name.querySelector('.valuation-trigger'))return;const position=state.positions.find(x=>x.id===edit.dataset.edit);if(!position)return;const button=document.createElement('button');button.type='button';button.className='valuation-trigger';button.dataset.valuation=position.id;button.setAttribute('aria-label','Atualizar valor de '+position.name);while(name.firstChild)button.appendChild(name.firstChild);name.appendChild(button)})}
   const oldRender=render;
