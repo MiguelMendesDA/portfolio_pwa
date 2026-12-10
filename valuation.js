@@ -6,6 +6,9 @@
   document.body.appendChild(dialog);
   const form=dialog.querySelector('form'), value=dialog.querySelector('#valuation-value'), date=dialog.querySelector('#valuation-date'), error=dialog.querySelector('.valuation-error');
   let selectedId=null;
+  const transact=document.createElement('button');transact.type='button';transact.className='ghost-btn';transact.textContent='Nova transação';
+  dialog.querySelector('.valuation-actions').prepend(transact);
+  transact.onclick=()=>{if(combinedView)return;dialog.close();openModal(selectedId);const kind=document.querySelector('#operation-kind');kind.value='buy';kind.dispatchEvent(new Event('change'));document.querySelector('#modal-title').textContent='Nova transação';document.querySelector('#operation-value').focus()};
   function removeAsset(id){
     if(combinedView){toast('Seleciona primeiro o portfólio do ativo.');return false}
     const position=state.positions.find(x=>x.id===id);
