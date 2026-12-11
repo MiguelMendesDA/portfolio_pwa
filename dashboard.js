@@ -18,9 +18,8 @@
     const dates=state.positions.map(x=>x.date).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')).sort();
     last.textContent=dates.length?'Última atualização: '+dateFmt(dates[dates.length-1]):'Sem atualizações';
     const invested=state.positions.reduce((s,x)=>s+Number(x.invested||0),0), current=state.positions.reduce((s,x)=>s+Number(x.current||0),0);
-    ['#total-gain','#variation-value','#variation-chip'].forEach(sel=>document.querySelector(sel).classList.toggle('negative',current<invested));
-    const points=(state.history||[]).filter(x=>Number.isFinite(x.total));
-    hint.textContent=points.length<2?'Histórico insuficiente':'';
+    ['#total-gain'].forEach(sel=>document.querySelector(sel).classList.toggle('negative',current<invested));
+    drawPortfolioChart();
     const body=document.querySelector('#holdings-body');let visible=0;
     const rows=[...body.querySelectorAll('tr')].map(row=>({row,pos:state.positions.find(x=>x.id===row.querySelector('[data-edit]')?.dataset.edit)}));
     rows.sort((a,b)=>{if(!a.pos||!b.pos)return 0;if(sort.value==='value')return Number(b.pos.current)-Number(a.pos.current);if(sort.value==='gain')return (b.pos.current-b.pos.invested)-(a.pos.current-a.pos.invested);return a.pos.name.localeCompare(b.pos.name,'pt')});

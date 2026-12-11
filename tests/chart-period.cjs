@@ -1,0 +1,14 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const context={};vm.createContext(context);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../chart.js'),'utf8').split('const chartOriginalRender=')[0],context);
+const now=new Date('2026-12-11T12:00:00'),positions=[{current:160,date:'2026-12-11'}];
+const history=[{date:'2026-12-04',total:200},{date:'2026-11-11',total:100},{date:'2025-12-11',total:80},{date:'2024-01-01',total:50}];
+for(const [range,expected] of [['week',-20],['month',60],['1y',100],['ytd',100],['all',220]])assert(Math.abs(context.portfolioPeriod(positions,history,range,now).change-expected)<1e-9);
+assert.equal(context.portfolioPeriod(positions,[],'week',now).change,null);
+assert.equal(context.portfolioPeriod([{date:'2026-12-11',current:0}],history,'week',now).change,-100);
+assert.equal(context.portfolioPeriod(positions,[{date:'2026-12-04',total:0}],'week',now).change,null);
+assert.equal(context.portfolioPeriod(positions,[{date:'2026-12-07',total:100}],'week',now).partial,true);
+assert.equal(context.portfolioPeriod(positions,[{date:'2027-01-01',total:999},...history],'week',now).change,-20);
+assert.equal(context.portfolioPeriod(positions,[{date:'2026-12-04',total:160},...history],'week',now).change,0);
+assert.equal(context.portfolioPeriod([{date:'2026-03-31',current:150}],[{date:'2026-02-28',total:100}],'month',new Date('2026-03-31T12:00:00')).change,50);
+assert.equal(context.portfolioPeriod([{date:'2026-11-01',current:100}],[{date:'2026-10-01',total:50}],'week',now).change,null);
+console.log('PASS: range baselines, positive/negative/zero, missing and partial history, duplicate/future dates, calendar month and stale data');

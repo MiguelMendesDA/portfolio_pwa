@@ -1,7 +1,54 @@
 let chartRange='1y';
+const chartRangeLabels={'1y':'1 ano',ytd:'YTD',month:'Mês',week:'Semana',all:'Desde o início'};
+function chartDate(date){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
+function portfolioPeriod(positions,history,range,now=new Date()){
+  const today=chartDate(now),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(range==='week')start.setDate(start.getDate()-7);
+  if(range==='ytd')start.setMonth(0,1);
+  if(range==='month'||range==='1y'){
+    const day=start.getDate();start.setDate(1);
+    if(range==='month')start.setMonth(start.getMonth()-1);else start.setFullYear(start.getFullYear()-1);
+    const lastDay=new Date(start.getFullYear(),start.getMonth()+1,0).getDate();start.setDate(Math.min(day,lastDay));
+  }
+  const cutoff=range==='all'?'0000-01-01':chartDate(start),byDate=new Map();
+  const validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date<=today;
+  // History is newest first: retain the latest saved valuation for each day, including zero.
+  for(const entry of history||[]){if(validDate(entry.date)&&typeof entry.total==='number'&&Number.isFinite(entry.total)&&entry.total>=0&&!byDate.has(entry.date))byDate.set(entry.date,{date:entry.date,value:entry.total})}
+  const dates=positions.map(p=>p.date).filter(validDate).sort();
+  const currentDate=dates.at(-1),total=positions.reduce((sum,p)=>sum+(Number(p.current)||0),0);
+  if(currentDate)byDate.set(currentDate,{date:currentDate,value:total});
+  const all=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
+  const baseline=range==='all'?all[0]:all.filter(p=>p.date<=cutoff).at(-1)||all.find(p=>p.date>=cutoff);
+  const points=baseline?all.filter(p=>p.date>=baseline.date):[];
+  const end=points.at(-1),partial=range!=='all'&&baseline?.date>cutoff;
+  const sufficient=points.length>=2&&end.date>=cutoff;
+  const change=sufficient&&baseline.value>0?(end.value-baseline.value)/baseline.value*100:null;
+  return {points,baseline,end,partial,change,reason:!sufficient?'Histórico insuficiente':baseline.value===0?'Valor inicial igual a zero':''};
+}
 const chartOriginalRender=render;
 render=function(){chartOriginalRender();drawPortfolioChart()};
-function drawPortfolioChart(){const line=document.querySelector('#chart-line'),area=document.querySelector('#chart-area');if(!line||!area)return;const now=new Date(),start=new Date(now);if(chartRange==='all')start.setTime(0);if(chartRange==='1y')start.setDate(now.getDate()-365);if(chartRange==='ytd')start.setMonth(0,1);if(chartRange==='month')start.setDate(now.getDate()-30);if(chartRange==='week')start.setDate(now.getDate()-7);const total=state.positions.reduce((a,x)=>a+ +x.current,0);const points=(state.history||[]).filter(x=>x.total&&new Date(x.date+'T12:00:00')>=start).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>+x.total);if(!points.length)points.push(total);if(points[points.length-1]!==total)points.push(total);const min=Math.min(...points),max=Math.max(...points),range=max-min||1;const coords=points.map((value,i)=>{const x=points.length===1?150:i/(points.length-1)*300;const y=55-((value-min)/range)*42;return [x,y]});const d=coords.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');line.setAttribute('d',d);area.setAttribute('d',d+' L 300 65 L 0 65 Z')}
-document.querySelectorAll('[data-chart-range]').forEach(button=>button.onclick=()=>{chartRange=button.dataset.chartRange;document.querySelectorAll('[data-chart-range]').forEach(x=>x.classList.toggle('active',x===button));drawPortfolioChart()});
+function drawPortfolioChart(){
+  const line=document.querySelector('#chart-line'),area=document.querySelector('#chart-area');if(!line||!area)return;
+  const period=portfolioPeriod(state.positions,state.history,chartRange);
+  const change=combinedView?null:period.change;
+  const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
+  label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');
+  const explanation=combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial':''}`;
+  note.textContent=explanation;
+  for(const selector of ['#variation-value','#variation-chip']){
+    const element=document.querySelector(selector);element.textContent=change===null?'—':pct(change);
+    element.classList.toggle('positive',change!==null&&change>=0);element.classList.toggle('negative',change!==null&&change<0);
+    element.title=explanation+'. Variação do valor total, incluindo compras, vendas e levantamentos.';
+  }
+  const hint=document.querySelector('.chart-hint');if(hint)hint.textContent=combinedView?'Evolução disponível por portfólio':period.reason||(period.partial?'Histórico parcial':'');
+  const points=period.points;
+  if(combinedView||!points.length){line.setAttribute('d','');area.setAttribute('d','');return}
+  const values=points.map(p=>p.value),min=Math.min(...values),max=Math.max(...values),spread=max-min||1;
+  const first=new Date(points[0].date+'T12:00:00').getTime(),last=new Date(points.at(-1).date+'T12:00:00').getTime();
+  const coords=points.map(p=>[last===first?150:(new Date(p.date+'T12:00:00').getTime()-first)/(last-first)*300,55-(p.value-min)/spread*42]);
+  const d=coords.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  line.setAttribute('d',d);area.setAttribute('d',d+' L 300 65 L 0 65 Z');
+}
+document.querySelectorAll('[data-chart-range]').forEach(button=>button.onclick=()=>{chartRange=button.dataset.chartRange;document.querySelectorAll('[data-chart-range]').forEach(x=>{x.classList.toggle('active',x===button);x.setAttribute('aria-pressed',String(x===button))});drawPortfolioChart()});
 const chartForm=document.querySelector('#position-form');const chartSubmit=chartForm.onsubmit;chartForm.onsubmit=e=>{chartSubmit(e);if(state.history?.[0]){state.history[0].total=state.positions.reduce((a,x)=>a+ +x.current,0);save();drawPortfolioChart()}};
 drawPortfolioChart();

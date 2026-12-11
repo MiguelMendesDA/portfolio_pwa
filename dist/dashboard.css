@@ -28,3 +28,5 @@ body{font-size:16px}.main-content{max-width:1510px}.sidebar{background:#fff}.bra
 .overview-combined .chart-ranges,.overview-combined .sparkline{display:none}.overview-combined .total-card{min-height:190px}
 
 .allocation-tabs{flex-wrap:wrap}.allocation-tab{min-height:44px}.legend-row>span{min-width:0;overflow-wrap:anywhere}.legend-row>strong{flex-shrink:0}
+
+.variation-description{color:var(--muted);font-size:11px;line-height:1.5;margin:0 0 12px}#variation-note{line-height:1.5}#variation-chip{white-space:nowrap}#variation-value:not(.positive):not(.negative){color:var(--muted)}
