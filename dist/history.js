@@ -36,7 +36,7 @@ let showAssetHistory;
   dialog.className = 'valuation-dialog';
   dialog.setAttribute('aria-labelledby','history-edit-title');
   dialog.innerHTML = `<h2 id="history-edit-title">Editar registo</h2><p class="history-edit-name"></p>
-    <form><label>Data da operação ou avaliação<input name="date" type="date" required></label>
+    <form><label><span id="history-date-label">Data da operação</span><input name="date" type="date" required></label>
     <label>Valor do registo<input name="amount" type="number" min="0" step="0.01" required></label>
     <label data-transaction>Custos da operação<input name="cost" type="number" min="0" step="0.01"></label>
     <label data-units>Quantidade de UP da operação<input name="units" type="number" min="0.000001" step="any"></label>
@@ -57,7 +57,7 @@ let showAssetHistory;
     filter.value = state.positions.some(p=>p.id===value) ? value : '';
     entries = portfolioHistoryEntries(state.positions,state.history || []).filter(e=>!filter.value || e.asset?.id===filter.value);
     toolbar.querySelector('p').textContent = `${entries.length} registos · Mais recentes primeiro`;
-    document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date">${esc(e.date ? dateFmt(e.date) : 'Sem data')}<small>${e.transaction?'Data da operação':'Data do registo'}</small></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(e.detail)}</p>${e.transaction?.note?`<p>${esc(e.transaction.note)}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
+    document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date"><small>${e.transaction?'Data da operação':'Data do registo'}</small><strong>${esc(e.date ? dateFmt(e.date) : 'Sem data')}</strong></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(e.detail)}</p>${e.transaction?.note?`<p>${esc(e.transaction.note)}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
   }
   filter.onchange = draw;
   showAssetHistory = id => {if(combinedView)return;nav('history');draw();filter.value=id;draw()};
@@ -67,6 +67,7 @@ let showAssetHistory;
     selected = entries[Number(button.dataset.historyEdit)];
     const {transaction:t,activity:h,asset} = selected;
     dialog.querySelector('.history-edit-name').textContent = selected.title;
+    dialog.querySelector('#history-date-label').textContent = t ? 'Data da operação' : 'Data do registo';
     input('date').value = selected.date || '';
     input('amount').value = t ? t.amount : h.value;
     input('cost').value = t?.cost || 0;

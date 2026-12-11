@@ -7,13 +7,16 @@
   fields.innerHTML = `<label>Operação<select id="operation-kind"><option value="buy">Compra</option><option value="sell">Venda</option><option value="withdrawal">Levantamento</option><option value="edit">Atualizar posição</option></select></label><div class="form-row"><label>Registar por<select id="operation-mode"><option value="value">Valor</option><option value="units">UP</option></select></label><label id="operation-units-label">Quantidade de UP<input id="operation-units" type="number" min="0.000001" step="any" inputmode="decimal"></label></div><label id="operation-value-label">Valor total da operação<input id="operation-value" type="number" min="0.01" step="0.01" inputmode="decimal"></label><p id="operation-help" style="font-size:12px;color:#758076;margin:0"></p>`;
   fields.style.display='grid'; fields.style.gap='15px';
   const costLabel=document.createElement('label');costLabel.textContent='Custos da operação';const cost=document.createElement('input');cost.type='number';cost.min='0';cost.step='0.01';cost.inputMode='decimal';cost.placeholder='0,00';costLabel.appendChild(cost);fields.appendChild(costLabel);
-  const dateLabel=document.createElement('label');dateLabel.textContent='Data da operação';const operationDate=document.createElement('input');operationDate.type='date';operationDate.required=true;dateLabel.appendChild(operationDate);fields.appendChild(dateLabel);
+  const dateLabel=document.createElement('label');dateLabel.textContent='Data da operação';dateLabel.htmlFor='operation-date';const operationDate=document.createElement('input');operationDate.id='operation-date';operationDate.name='operationDate';operationDate.type='date';operationDate.required=true;dateLabel.appendChild(operationDate);fields.querySelector('#operation-kind').closest('label').after(dateLabel);
   invested.closest('.form-row').before(fields);
   const kind=fields.querySelector('#operation-kind'), mode=fields.querySelector('#operation-mode'), units=fields.querySelector('#operation-units'), amount=fields.querySelector('#operation-value');
   const investedLabel=invested.closest('label').firstChild;
   const oldOpen=openModal;
   function refresh(){
     const edit=kind.value==='edit',sale=kind.value==='sell',withdrawal=kind.value==='withdrawal';
+    dateLabel.hidden=edit;operationDate.disabled=edit;operationDate.required=!edit;
+    // A transaction has one date. The initial purchase and valuation dates belong to position editing.
+    ['#asset-purchase-date','#asset-date'].forEach(selector=>{const input=document.querySelector(selector);input.closest('label').hidden=!edit;input.required=edit});
     if(withdrawal)mode.value='value';
     fields.querySelector('#operation-units-label').style.display=edit||withdrawal||mode.value!=='units'?'none':'';
     fields.querySelector('#operation-value-label').style.display=edit?'none':'';
