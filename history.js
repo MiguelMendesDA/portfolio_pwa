@@ -45,7 +45,7 @@ let showAssetHistory;
     <label data-position>Capital investido atual<input name="invested" type="number" min="0" step="0.01"></label>
     <label data-current-units>UP atuais<input name="positionUnits" type="number" min="0" step="any"></label>
     <p class="valuation-error" role="alert" hidden></p>
-    <div class="valuation-actions"><button type="button" class="ghost-btn" data-cancel>Cancelar</button><button type="submit" class="primary-btn">Guardar alterações</button></div></form>`;
+    <div class="valuation-actions"><button type="button" class="ghost-btn danger-btn" data-delete-history>Eliminar registo</button><button type="button" class="ghost-btn" data-cancel>Cancelar</button><button type="submit" class="primary-btn">Guardar alterações</button></div></form>`;
   document.body.appendChild(dialog);
   const form = dialog.querySelector('form');
   const input = name => form.elements.namedItem(name);
@@ -57,11 +57,32 @@ let showAssetHistory;
     filter.value = state.positions.some(p=>p.id===value) ? value : '';
     entries = portfolioHistoryEntries(state.positions,state.history || []).filter(e=>!filter.value || e.asset?.id===filter.value);
     toolbar.querySelector('p').textContent = `${entries.length} registos · Mais recentes primeiro`;
-    document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date"><small>${e.transaction?'Data da operação':'Data do registo'}</small><strong>${esc(e.date ? dateFmt(e.date) : 'Sem data')}</strong></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(e.detail)}</p>${e.transaction?.note?`<p>${esc(e.transaction.note)}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
+    document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date"><small>${e.transaction?'Data da operação':'Data do registo'}</small><strong>${esc(e.date ? dateFmt(e.date) : 'Sem data')}</strong></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(e.detail)}</p>${e.transaction?.note?`<p>${esc(e.transaction.note)}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button> <button type="button" class="text-btn danger-btn" data-history-delete="${i}">Eliminar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
   }
+  function removeEntry(entry) {
+    if(combinedView || !entry)return;
+    const {asset,transaction,activity}=entry;
+    if(transaction && (!state.positions.includes(asset) || !asset.transactions?.includes(transaction)))return;
+    if(!transaction && !(state.history || []).includes(activity))return;
+    if(!confirm(`Eliminar “${entry.title}” de ${entry.date ? dateFmt(entry.date) : 'data desconhecida'}?\n\nO registo será removido do histórico. O capital investido, as UP e o valor atual do ativo mantêm-se. Esta ação não pode ser desfeita.`))return;
+    const previousHistory=state.history, previousTransactions=asset?.transactions;
+    if(transaction)asset.transactions=asset.transactions.filter(t=>t!==transaction);
+    state.history=(state.history || []).filter(h=>h!==activity && !(transaction?.id && h.transactionId===transaction.id && h.assetId===asset.id));
+    try {save()} catch {
+      state.history=previousHistory;
+      if(transaction)asset.transactions=previousTransactions;
+      activePortfolio().history=previousHistory;
+      toast('Não foi possível guardar a eliminação. Tenta novamente.');return;
+    }
+    if(selected===entry){selected=null;dialog.close()}
+    render();toast('Registo eliminado');
+  }
+  dialog.querySelector('[data-delete-history]').onclick=()=>removeEntry(selected);
   filter.onchange = draw;
   showAssetHistory = id => {if(combinedView)return;nav('history');draw();filter.value=id;draw()};
   document.querySelector('#history-list').addEventListener('click', event => {
+    const remove=event.target.closest('[data-history-delete]');
+    if(remove){removeEntry(entries[Number(remove.dataset.historyDelete)]);return}
     const button = event.target.closest('[data-history-edit]');
     if (!button || combinedView) return;
     selected = entries[Number(button.dataset.historyEdit)];
