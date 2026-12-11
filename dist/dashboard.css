@@ -26,3 +26,5 @@ body{font-size:16px}.main-content{max-width:1510px}.sidebar{background:#fff}.bra
 @media(max-width:640px){.overview-scope{align-items:stretch;flex-direction:column;gap:18px;padding:18px;margin-bottom:16px}.overview-scope label{flex:auto}.overview-scope h2{font-size:22px}.overview-scope .eyebrow{font-size:10px}.holdings-tools{display:grid;grid-template-columns:1fr 1fr}.holdings-tools button{font-size:13px;padding:10px}.holdings-portfolio-picker{max-width:none}body #overview-view .positions-panel td:last-child{grid-column:auto}body #overview-view .positions-panel td:last-child:before{display:block}}
 
 .overview-combined .chart-ranges,.overview-combined .sparkline{display:none}.overview-combined .total-card{min-height:190px}
+
+.allocation-tabs{flex-wrap:wrap}.allocation-tab{min-height:44px}.legend-row>span{min-width:0;overflow-wrap:anywhere}.legend-row>strong{flex-shrink:0}

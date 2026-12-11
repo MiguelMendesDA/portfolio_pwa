@@ -1,4 +1,4 @@
-const CACHE='patrimonio-v24';
+const CACHE='patrimonio-v25';
 const FILES=['./','index.html','styles.css','responsive.css','dashboard.css','app.js','sector.js','chart.js','purchase-date.js','operations.js','dashboard.js','valuation.js','average-price.js','portfolio.js','history.js','zoom-lock.js','app-updates.js','manifest.json','sw.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('patrimonio-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));

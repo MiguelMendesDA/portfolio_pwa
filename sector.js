@@ -4,8 +4,26 @@ const defaultSector=x=>x.sector||({insurance:'Seguros',apartment:'Imobiliário',
 state.positions.forEach(x=>{x.sector=defaultSector(x)});
 const originalRender=render;
 render=function(){originalRender();renderAllocation()};
-function renderAllocation(){const positions=state.positions,total=positions.reduce((a,x)=>a+ +x.current,0);let groups={};if(allocationMode==='type'){const labels={stock:'Ações',insurance:'Seguros',cash:'Dinheiro',apartment:'Apartamentos'};positions.forEach(x=>{const key=labels[x.type]||'Outros';groups[key]=(groups[key]||0)+ +x.current});document.querySelector('#allocation-title').textContent='Alocação por tipo'}else{positions.forEach(x=>{const key=defaultSector(x);groups[key]=(groups[key]||0)+ +x.current});document.querySelector('#allocation-title').textContent='Alocação por setor'}const entries=Object.entries(groups).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);let cursor=0;const stops=entries.map(([name,value],i)=>{const start=total?cursor/total*100:0;cursor+=value;return `${sectorColors[i%sectorColors.length]} ${start}% ${total?cursor/total*100:0}%`}).join(',');document.querySelector('#donut').style.background=`conic-gradient(${stops||'#e0e9ce 0 100%'})`;document.querySelector('#legend').innerHTML=entries.length?entries.map(([name,value],i)=>`<div class="legend-row"><i style="background:${sectorColors[i%sectorColors.length]}"></i><span>${esc(name)} <small>${total?Math.round(value/total*100):0}%</small></span><strong>${money(value)}</strong></div>`).join(''):'<div class="legend-row"><span>Sem posições</span></div>'}
-document.querySelectorAll('[data-allocation]').forEach(button=>button.onclick=()=>{allocationMode=button.dataset.allocation;document.querySelectorAll('[data-allocation]').forEach(x=>x.classList.toggle('active',x===button));renderAllocation()});
+function allocationGroups(positions,mode){
+  const groups=new Map();
+  const types={stock:'Ações',insurance:'Seguros',cash:'Dinheiro',apartment:'Apartamentos'};
+  for(const position of positions){
+    const name=mode==='company'?String(position.allocationName||position.name||'Sem nome').trim().replace(/\s+/g,' '):mode==='sector'?defaultSector(position):types[position.type]||'Outros';
+    const key=mode==='company'?name.normalize('NFC').toLocaleLowerCase('pt-PT'):name;
+    const group=groups.get(key)||{name,value:0};group.value+=Number(position.current)||0;groups.set(key,group);
+  }
+  return [...groups.values()].filter(group=>group.value>0).sort((a,b)=>b.value-a.value);
+}
+function renderAllocation(){
+  const positions=state.positions,total=positions.reduce((sum,x)=>sum+(Number(x.current)||0),0);
+  const entries=allocationGroups(positions,allocationMode);
+  document.querySelector('#allocation-title').textContent={type:'Alocação por tipo',sector:'Alocação por setor',company:'Alocação por empresa'}[allocationMode];
+  let cursor=0;
+  const stops=entries.map(({value},i)=>{const start=total?cursor/total*100:0;cursor+=value;return `${sectorColors[i%sectorColors.length]} ${start}% ${total?cursor/total*100:0}%`}).join(',');
+  document.querySelector('#donut').style.background=`conic-gradient(${stops||'#e0e9ce 0 100%'})`;
+  document.querySelector('#legend').innerHTML=entries.length?entries.map(({name,value},i)=>`<div class="legend-row"><i style="background:${sectorColors[i%sectorColors.length]}"></i><span>${esc(name)} <small>${total?Math.round(value/total*100):0}%</small></span><strong>${money(value)}</strong></div>`).join(''):'<div class="legend-row"><span>Sem posições</span></div>';
+}
+document.querySelectorAll('[data-allocation]').forEach(button=>button.onclick=()=>{allocationMode=button.dataset.allocation;document.querySelectorAll('[data-allocation]').forEach(x=>{x.classList.toggle('active',x===button);x.setAttribute('aria-pressed',String(x===button))});renderAllocation()});
 const form=document.querySelector('#position-form');const originalSubmit=form.onsubmit;form.onsubmit=e=>{originalSubmit(e);const id=document.querySelector('#position-id').value;const position=id?state.positions.find(x=>x.id===id):state.positions[0];if(position){position.sector=document.querySelector('#asset-sector').value;save();render()}};
 const originalOpenModal=openModal;openModal=function(id){originalOpenModal(id);const x=id?state.positions.find(p=>p.id===id):null;document.querySelector('#asset-sector').value=defaultSector(x||{type:document.querySelector('#asset-type').value})};
 document.querySelector('#asset-type').addEventListener('change',e=>{document.querySelector('#asset-sector').value=defaultSector({type:e.target.value})});
