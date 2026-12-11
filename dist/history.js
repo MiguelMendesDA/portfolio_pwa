@@ -1,0 +1,108 @@
+// Transactions are the source for operation dates; activity entries retain valuations.
+function portfolioHistoryEntries(positions, history) {
+  const used = new Set(), entries = [];
+  const titles = {buy:'Compra',sell:'Venda',withdrawal:'Levantamento'};
+  for (const asset of positions) {
+    for (const transaction of asset.transactions || []) {
+      const title = `${titles[transaction.type] || 'Operação'} · ${asset.name}`;
+      const activity = history.find(h => !used.has(h) && (
+        transaction.id && h.transactionId === transaction.id ||
+        !h.transactionId && h.title === title && h.date === transaction.date &&
+        h.detail?.startsWith(money(transaction.amount))
+      ));
+      if (activity) used.add(activity);
+      entries.push({asset,transaction,activity,date:transaction.date,title,
+        detail:`${money(transaction.amount)} · Custos: ${money(transaction.cost)}${transaction.units != null ? ` · ${transaction.units} UP` : ''}`});
+    }
+  }
+  for (const activity of history) {
+    if (used.has(activity)) continue;
+    const matches = positions.filter(p => activity.assetId ? p.id === activity.assetId : activity.title?.endsWith(' · '+p.name));
+    entries.push({asset:matches.length === 1 ? matches[0] : null,activity,date:activity.date,
+      title:activity.title,detail:`${activity.detail || ''} · ${money(activity.value)}`});
+  }
+  return entries.sort((a,b) => String(b.date).localeCompare(String(a.date)));
+}
+
+let showAssetHistory;
+(() => {
+  const toolbar = document.createElement('div');
+  toolbar.className = 'asset-toolbar history-toolbar';
+  toolbar.innerHTML = '<label>Ativo<select aria-label="Filtrar histórico por ativo"></select></label><p class="asset-results" aria-live="polite"></p>';
+  document.querySelector('#history-list').before(toolbar);
+  const filter = toolbar.querySelector('select');
+  let portfolioId, entries = [], selected;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'valuation-dialog';
+  dialog.setAttribute('aria-labelledby','history-edit-title');
+  dialog.innerHTML = `<h2 id="history-edit-title">Editar registo</h2><p class="history-edit-name"></p>
+    <form><label>Data da operação ou avaliação<input name="date" type="date" required></label>
+    <label>Valor do registo<input name="amount" type="number" min="0" step="0.01" required></label>
+    <label data-transaction>Custos da operação<input name="cost" type="number" min="0" step="0.01"></label>
+    <label data-units>Quantidade de UP da operação<input name="units" type="number" min="0.000001" step="any"></label>
+    <label>Notas<input name="note" maxlength="500"></label>
+    <p>Esta edição corrige o histórico. O valor atual da posição mantém-se. Se a correção também afetar o capital ou as UP atuais, ajusta-os abaixo.</p>
+    <label data-position>Capital investido atual<input name="invested" type="number" min="0" step="0.01"></label>
+    <label data-current-units>UP atuais<input name="positionUnits" type="number" min="0" step="any"></label>
+    <p class="valuation-error" role="alert" hidden></p>
+    <div class="valuation-actions"><button type="button" class="ghost-btn" data-cancel>Cancelar</button><button type="submit" class="primary-btn">Guardar alterações</button></div></form>`;
+  document.body.appendChild(dialog);
+  const form = dialog.querySelector('form');
+  const input = name => form.elements.namedItem(name);
+  const error = dialog.querySelector('.valuation-error');
+  function draw() {
+    if (portfolioId !== state.activePortfolioId) {filter.value='';portfolioId=state.activePortfolioId}
+    const value = filter.value;
+    filter.innerHTML = '<option value="">Todos os ativos</option>'+state.positions.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    filter.value = state.positions.some(p=>p.id===value) ? value : '';
+    entries = portfolioHistoryEntries(state.positions,state.history || []).filter(e=>!filter.value || e.asset?.id===filter.value);
+    toolbar.querySelector('p').textContent = `${entries.length} registos · Mais recentes primeiro`;
+    document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date">${esc(e.date ? dateFmt(e.date) : 'Sem data')}<small>${e.transaction?'Data da operação':'Data do registo'}</small></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(e.detail)}</p>${e.transaction?.note?`<p>${esc(e.transaction.note)}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
+  }
+  filter.onchange = draw;
+  showAssetHistory = id => {if(combinedView)return;nav('history');draw();filter.value=id;draw()};
+  document.querySelector('#history-list').addEventListener('click', event => {
+    const button = event.target.closest('[data-history-edit]');
+    if (!button || combinedView) return;
+    selected = entries[Number(button.dataset.historyEdit)];
+    const {transaction:t,activity:h,asset} = selected;
+    dialog.querySelector('.history-edit-name').textContent = selected.title;
+    input('date').value = selected.date || '';
+    input('amount').value = t ? t.amount : h.value;
+    input('cost').value = t?.cost || 0;
+    input('units').value = t?.units ?? '';
+    input('note').value = t ? t.note || '' : h.detail || '';
+    input('invested').value = asset?.invested ?? '';
+    input('positionUnits').value = asset?.units ?? '';
+    for(const [selector,visible] of [['[data-transaction]',!!t],['[data-units]',t?.units!=null],['[data-position]',!!asset],['[data-current-units]',asset?.units!=null]]) {
+      const label=dialog.querySelector(selector);label.hidden=!visible;label.querySelector('input').disabled=!visible;
+    }
+    error.hidden=true;dialog.showModal();input('date').focus();
+  });
+  dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+  form.onsubmit = event => {
+    event.preventDefault();
+    if(combinedView || !selected || !form.reportValidity())return;
+    const {transaction:t,activity:h,asset} = selected;
+    if(asset && !state.positions.includes(asset))return;
+    const numbers=['amount','cost','units','invested','positionUnits'].filter(k=>!input(k).disabled);
+    if(numbers.some(k=>input(k).value==='' || !Number.isFinite(Number(input(k).value)) || Number(input(k).value)<0)) {
+      error.textContent='Preenche os valores com números válidos.';error.hidden=false;return;
+    }
+    const date=input('date').value, amount=Number(input('amount').value), note=input('note').value.trim();
+    if(t) {
+      Object.assign(t,{date,amount,cost:Number(input('cost').value),note,editedAt:new Date().toISOString()});
+      if(t.units!=null)t.units=Number(input('units').value);
+      if(h){h.date=date;h.detail=`${money(amount)} · Custos: ${money(t.cost)}${t.units!=null?' · '+t.units+' UP':''}`}
+    } else {h.date=date;h.value=amount;h.detail=note;h.editedAt=new Date().toISOString()}
+    // A snapshot total cannot be reconstructed from a corrected historical record.
+    if(h)delete h.total;
+    if(asset){asset.invested=Number(input('invested').value);if(asset.units!=null)asset.units=Number(input('positionUnits').value);
+      if(t?.type==='buy' && asset.purchaseDate===selected.date)asset.purchaseDate=(asset.transactions||[]).filter(x=>x.type==='buy').map(x=>x.date).sort()[0] || date;
+    }
+    save();dialog.close();render();toast('Registo corrigido');
+  };
+  const previousRender=render;
+  render=function(){previousRender();draw()};
+  draw();
+})();
