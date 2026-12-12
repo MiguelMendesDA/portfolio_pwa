@@ -12,3 +12,11 @@ assert.equal(context.portfolioPeriod(positions,[{date:'2026-12-04',total:160},..
 assert.equal(context.portfolioPeriod([{date:'2026-03-31',current:150}],[{date:'2026-02-28',total:100}],'month',new Date('2026-03-31T12:00:00')).change,50);
 assert.equal(context.portfolioPeriod([{date:'2026-11-01',current:100}],[{date:'2026-10-01',total:50}],'week',now).change,null);
 console.log('PASS: range baselines, positive/negative/zero, missing and partial history, duplicate/future dates, calendar month and stale data');
+const base=[{date:'2026-12-04',total:1000}];
+const result=(current,transactions)=>context.portfolioPeriod([{date:'2026-12-11',current,transactions}],base,'week',now);
+assert.equal(result(2000,[{type:'buy',amount:1000,date:'2026-12-07'}]).change,0);
+assert.equal(result(500,[{type:'sell',amount:500,date:'2026-12-07'}]).change,0);
+assert.equal(result(1000,[{type:'sell',amount:500,date:'2026-12-07'},{type:'buy',amount:500,date:'2026-12-07'}]).change,0);
+assert.equal(result(700,[{type:'withdrawal',amount:300,date:'2026-12-07'}]).change,0);
+assert(result(990,[{type:'sell',amount:500,cost:10,date:'2026-12-07'},{type:'buy',amount:490,date:'2026-12-07'}]).change<0);
+console.log('PASS: contributions, sales, reinvestment, withdrawals and fees');

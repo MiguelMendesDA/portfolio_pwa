@@ -33,3 +33,5 @@ body{font-size:16px}.main-content{max-width:1510px}.sidebar{background:#fff}.bra
 
 /* Keep the exact allocation total outside the ring so large amounts remain readable. */
 .allocation-content .donut{isolation:isolate;margin-bottom:62px;flex-shrink:0}.allocation-content .donut:after{z-index:0}.allocation-content .donut-center{position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);width:max-content;max-width:260px;z-index:1}.allocation-content .donut-center strong{font-size:16px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}.allocation-content .donut-center span{display:block;margin-top:3px}
+
+#variation-chip{font-size:12px;padding:5px 7px}#variation-value{font-size:26px}@media(max-width:640px){.summary-card:not(.total-card) #variation-value{font-size:18px}#variation-note{font-size:10px}}

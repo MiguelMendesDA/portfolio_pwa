@@ -22,8 +22,23 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   const points=baseline?all.filter(p=>p.date>=baseline.date):[];
   const end=points.at(-1),partial=range!=='all'&&baseline?.date>cutoff;
   const sufficient=points.length>=2&&end.date>=cutoff;
-  const change=sufficient&&baseline.value>0?(end.value-baseline.value)/baseline.value*100:null;
-  return {points,baseline,end,partial,change,reason:!sufficient?'Histórico insuficiente':baseline.value===0?'Valor inicial igual a zero':''};
+  // Modified Dietz: remove recorded cash flows and weight their time invested.
+  // Daily snapshots represent end-of-day values; flows on the baseline day are already included.
+  const transactions=positions.flatMap(p=>p.transactions||[]);
+  let netFlows=0,weightedFlows=0;
+  if(sufficient){
+    const time=date=>new Date(date+'T12:00:00Z').getTime(),duration=time(end.date)-time(baseline.date);
+    for(const t of transactions){
+      if(!validDate(t.date)||t.date<=baseline.date||t.date>end.date)continue;
+      const amount=Number(t.amount),cost=Number(t.cost)||0;
+      if(!Number.isFinite(amount)||amount<0)continue;
+      const flow=t.type==='buy'?amount+cost:(t.type==='sell'||t.type==='withdrawal')?-(amount-(t.type==='sell'?cost:0)):0;
+      netFlows+=flow;weightedFlows+=flow*(time(end.date)-time(t.date))/duration;
+    }
+  }
+  const denominator=sufficient?baseline.value+weightedFlows:0;
+  const change=sufficient&&denominator>0?(end.value-baseline.value-netFlows)/denominator*100:null;
+  return {points,baseline,end,partial,change,netFlows,reason:!sufficient?'Histórico insuficiente':denominator<=0?'Capital de referência insuficiente':''};
 }
 const chartOriginalRender=render;
 render=function(){chartOriginalRender();drawPortfolioChart()};
@@ -38,7 +53,7 @@ function drawPortfolioChart(){
   for(const selector of ['#variation-value','#variation-chip']){
     const element=document.querySelector(selector);element.textContent=change===null?'—':pct(change);
     element.classList.toggle('positive',change!==null&&change>=0);element.classList.toggle('negative',change!==null&&change<0);
-    element.title=explanation+'. Variação do valor total, incluindo compras, vendas e levantamentos.';
+    element.title=explanation+'. Rendibilidade estimada pelo método Modified Dietz, ajustada às operações registadas. Depende de um histórico completo.';
   }
   const hint=document.querySelector('.chart-hint');if(hint)hint.textContent=combinedView?'Evolução disponível por portfólio':period.reason||(period.partial?'Histórico parcial':'');
   const points=period.points;
