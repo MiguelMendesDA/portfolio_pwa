@@ -1,0 +1,40 @@
+// Accounting helpers. Amounts are rounded at the cash boundary, not during return calculations.
+const roundMoney=value=>Math.round((Number(value)+Number.EPSILON)*100)/100;
+function transactionRealized(t){
+  if(!['sell','withdrawal'].includes(t.type))return 0;
+  if(t.costBasisReleased==null)return null;
+  return roundMoney(Number(t.amount)-(t.type==='sell'?(Number(t.cost)||0):0)-Number(t.costBasisReleased));
+}
+function transactionCash(t){
+  if(t.type==='deposit')return Number(t.amount);
+  if(t.type==='cash-withdrawal')return -Number(t.amount);
+  if(t.settlement!=='cash')return 0;
+  return roundMoney(t.type==='buy'?-(Number(t.amount)+(Number(t.cost)||0)):t.type==='sell'?Number(t.amount)-(Number(t.cost)||0):0);
+}
+function transactionExternal(t){
+  if(t.type==='deposit')return Number(t.amount);
+  if(t.type==='cash-withdrawal')return -Number(t.amount);
+  if(t.settlement==='cash')return 0;
+  if(t.type==='buy')return Number(t.amount)+(Number(t.cost)||0);
+  if(t.type==='sell')return -(Number(t.amount)-(Number(t.cost)||0));
+  if(t.type==='withdrawal')return -Number(t.amount);
+  return 0;
+}
+function accountingTotals(positions,archived=[]){
+  const transactions=[...positions.flatMap(p=>p.transactions||[]),...archived];
+  const missing=transactions.filter(t=>transactionRealized(t)===null).length;
+  const realized=roundMoney(transactions.reduce((sum,t)=>sum+(transactionRealized(t)||0),0));
+  const unrealized=roundMoney(positions.reduce((sum,p)=>sum+Number(p.current||0)-Number(p.invested||0),0));
+  const invested=roundMoney(positions.reduce((sum,p)=>sum+Number(p.invested||0),0));
+  return {realized,unrealized,missing,result:roundMoney(realized+unrealized),netCapital:missing?null:roundMoney(invested-realized)};
+}
+function availableCash(currency='EUR'){
+  return state.positions.find(p=>p.accountingCash===true&&p.currency===currency);
+}
+function applyCash(delta,currency,date){
+  if(!delta)return;
+  let cash=availableCash(currency);
+  if(roundMoney(Number(cash?.current||0)+delta)<0)throw new Error('Dinheiro disponível insuficiente. Escolhe capital externo ou regista primeiro a entrada de dinheiro.');
+  if(!cash){cash={id:crypto.randomUUID(),name:'Dinheiro disponível ('+currency+')',type:'cash',sector:'Outro',currency,accountingCash:true,invested:0,current:0,date,purchaseDate:date,transactions:[]};state.positions.push(cash)}
+  cash.current=roundMoney(Number(cash.current)+delta);cash.invested=cash.current;cash.date=date;
+}

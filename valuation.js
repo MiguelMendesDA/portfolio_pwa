@@ -14,10 +14,14 @@
     if(combinedView){toast('Seleciona primeiro o portfólio do ativo.');return false}
     const position=state.positions.find(x=>x.id===id);
     if(!position)return false;
+    if((position.transactions||[]).some(t=>transactionRealized(t)===null)){toast('Completa primeiro o custo das vendas antigas no histórico.');return false}
+    if(position.accountingCash){toast('Gere este saldo em Ativos → Dinheiro disponível.');return false}
+    if((position.transactions||[]).some(t=>t.accountingVersion)&& (Number(position.current)!==0||Number(position.invested)!==0)){toast('Para preservar a contabilidade, encerra a posição com uma venda antes de eliminar o ativo.');return false}
     if(!confirm('Eliminar “'+position.name+'” de “'+activePortfolio().name+'”? O ativo e as suas operações serão removidos. O histórico de avaliações anteriores será mantido.'))return false;
-    const previous=state.positions;
+    const previous=state.positions,previousArchive=activePortfolio().archivedTransactions;
+    activePortfolio().archivedTransactions=[...(previousArchive||[]),...(position.transactions||[])];
     state.positions=state.positions.filter(x=>x.id!==id);
-    try{save()}catch(error){state.positions=previous;activePortfolio().positions=previous;toast('Não foi possível guardar a eliminação.');return false}
+    try{save()}catch(error){state.positions=previous;activePortfolio().positions=previous;activePortfolio().archivedTransactions=previousArchive;toast('Não foi possível guardar a eliminação.');return false}
     render();toast('Ativo eliminado');return true;
   }
   const remove=document.createElement('button');remove.type='button';remove.className='ghost-btn danger-btn';remove.textContent='Eliminar ativo';

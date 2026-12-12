@@ -32,7 +32,7 @@ function portfolioPeriod(positions,history,range,now=new Date()){
       if(!validDate(t.date)||t.date<=baseline.date||t.date>end.date)continue;
       const amount=Number(t.amount),cost=Number(t.cost)||0;
       if(!Number.isFinite(amount)||amount<0)continue;
-      const flow=t.type==='buy'?amount+cost:(t.type==='sell'||t.type==='withdrawal')?-(amount-(t.type==='sell'?cost:0)):0;
+      const flow=typeof transactionExternal==='function'?transactionExternal(t):t.type==='buy'?amount+cost:(t.type==='sell'||t.type==='withdrawal')?-(amount-(t.type==='sell'?cost:0)):0;
       netFlows+=flow;weightedFlows+=flow*(time(end.date)-time(t.date))/duration;
     }
   }
@@ -44,7 +44,7 @@ const chartOriginalRender=render;
 render=function(){chartOriginalRender();drawPortfolioChart()};
 function drawPortfolioChart(){
   const line=document.querySelector('#chart-line'),area=document.querySelector('#chart-area');if(!line||!area)return;
-  const period=portfolioPeriod(state.positions,state.history,chartRange);
+  const period=portfolioPeriod([...state.positions,{current:0,transactions:activePortfolio()?.archivedTransactions||[]}],state.history,chartRange);
   const change=combinedView?null:period.change;
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
   label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');

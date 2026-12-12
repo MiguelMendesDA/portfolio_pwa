@@ -1,0 +1,40 @@
+(() => {
+  const summary=document.createElement('section');summary.className='accounting-summary panel';
+  summary.innerHTML='<h3>Resultado do portfólio</h3><div class="accounting-metrics"><div><span>Realizado nas vendas</span><strong data-realized></strong></div><div><span>Por realizar</span><strong data-unrealized></strong></div><div><span>Capital externo líquido · reconstituído</span><strong data-capital></strong></div></div><p data-accounting-status></p>';
+  document.querySelector('#overview-view .summary-grid').after(summary);
+  const controls=document.createElement('section');controls.className='panel cash-controls';
+  controls.innerHTML='<div><h3>Dinheiro disponível</h3><p>As vendas internas creditam este saldo. As compras com este saldo não são novos aportes.</p><strong data-cash></strong></div><button class="ghost-btn" data-manage-cash>Entrada / saída de dinheiro</button>';
+  document.querySelector('#holdings-view .holdings-tools').after(controls);
+  const dialog=document.createElement('dialog');dialog.className='valuation-dialog';dialog.setAttribute('aria-label','Movimentar dinheiro');
+  dialog.innerHTML='<h2>Dinheiro disponível</h2><form><label>Movimento<select name="kind"><option value="deposit">Entrada de capital externo</option><option value="cash-withdrawal">Retirar dinheiro do portfólio</option></select></label><label>Moeda<select name="currency"><option>EUR</option><option>USD</option></select></label><label>Valor<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Data<input name="date" type="date" required></label><p class="valuation-error" role="alert" hidden></p><div class="valuation-actions"><button type="button" class="ghost-btn">Cancelar</button><button type="submit" class="primary-btn">Guardar movimento</button></div></form>';
+  document.body.appendChild(dialog);
+  const form=dialog.querySelector('form'),field=name=>form.elements.namedItem(name),error=dialog.querySelector('.valuation-error');
+  function openCash(){if(combinedView){toast('Seleciona um portfólio em Ativos.');return}field('amount').value='';field('date').value=chartDate(new Date());error.hidden=true;dialog.showModal()}
+  controls.querySelector('button').onclick=openCash;dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+  form.onsubmit=event=>{event.preventDefault();if(combinedView||!form.reportValidity())return;
+    const amount=Number(field('amount').value),type=field('kind').value,currency=field('currency').value,date=field('date').value;
+    if(!Number.isFinite(amount)||amount<=0)return;
+    const before=JSON.stringify(state);
+    try{
+      applyCash(type==='deposit'?amount:-amount,currency,date);
+      const cash=availableCash(currency),t={id:crypto.randomUUID(),type,amount,cost:0,date,currency,settlement:'external',accountingVersion:1};cash.transactions.push(t);
+      state.history.unshift({id:crypto.randomUUID(),assetId:cash.id,transactionId:t.id,title:type==='deposit'?'Entrada de capital externo':'Saída de dinheiro',detail:currency,value:amount,date,total:state.positions.reduce((s,p)=>s+Number(p.current||0),0)});
+      save();dialog.close();render();toast('Movimento guardado');
+    }catch(cause){state=JSON.parse(before);const p=activePortfolio();state.positions=p.positions;state.history=p.history;error.textContent=cause.message;error.hidden=false}
+  };
+  const originalOpen=openModal;openModal=function(id){if(state.positions.find(p=>p.id===id)?.accountingCash){openCash();return}originalOpen(id)};
+  document.querySelector('#holdings-body').addEventListener('click',event=>{const b=event.target.closest('[data-valuation]');if(b&&state.positions.find(p=>p.id===b.dataset.valuation)?.accountingCash){event.preventDefault();event.stopImmediatePropagation();openCash()}},true);
+  function update(){
+    const portfolios=combinedView?state.portfolios.filter(p=>p.includeCombined):[activePortfolio()];
+    const archive=portfolios.flatMap(p=>p.archivedTransactions||[]),totals=accountingTotals(state.positions,archive);
+    const formatted=value=>(value>=0?'+ ':'')+money(value);
+    summary.querySelector('[data-realized]').textContent=totals.missing?'Por reconciliar':formatted(totals.realized);
+    summary.querySelector('[data-unrealized]').textContent=formatted(totals.unrealized);
+    summary.querySelector('[data-capital]').textContent=totals.netCapital===null?'—':money(totals.netCapital);
+    summary.querySelector('[data-accounting-status]').textContent=totals.missing?`${totals.missing} vendas/levantamentos antigos sem custo de aquisição. Em Histórico → Editar registo, indica o custo da parte vendida. O resultado acumulado só fica completo após esta reconciliação.`:'Resultado acumulado = realizado + por realizar. O reinvestimento preserva o resultado da venda.';
+    const gain=document.querySelector('#total-gain');gain.textContent=totals.missing?'Resultado acumulado por reconciliar':formatted(totals.result)+' · resultado acumulado';gain.classList.toggle('negative',!totals.missing&&totals.result<0);
+    controls.querySelector('[data-cash]').textContent=['EUR','USD'].map(currency=>currency+': '+new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2}).format(Number(availableCash(currency)?.current||0))).join(' · ');
+    controls.querySelector('button').disabled=combinedView;
+  }
+  const originalRender=render;render=function(){originalRender();update()};update();
+})();

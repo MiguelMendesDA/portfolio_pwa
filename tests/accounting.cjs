@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx={};vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../accounting.js'),'utf8'),ctx);
+const sale={type:'sell',amount:800,cost:0,costBasisReleased:1000,settlement:'cash'};
+assert.equal(ctx.transactionRealized(sale),-200);assert.equal(ctx.transactionCash(sale),800);assert.equal(ctx.transactionExternal(sale),0);
+let result=ctx.accountingTotals([{current:0,invested:0,transactions:[sale]},{current:800,invested:800}]);assert.equal(result.result,-200);assert.equal(result.netCapital,1000);
+result=ctx.accountingTotals([{current:800,invested:800}], [sale]);assert.equal(result.result,-200);assert.equal(result.netCapital,1000);
+assert.equal(ctx.transactionRealized({...sale,amount:1200,cost:10}),190);
+assert.equal(ctx.transactionRealized({...sale,amount:800,cost:10,costBasisReleased:600}),190);
+assert.equal(ctx.transactionCash({type:'buy',amount:790,cost:10,settlement:'cash'}),-800);
+assert.equal(ctx.transactionExternal({type:'buy',amount:790,cost:10,settlement:'cash'}),0);
+assert.equal(ctx.transactionExternal({type:'buy',amount:790,cost:10,settlement:'external'}),800);
+assert.equal(ctx.transactionRealized({type:'withdrawal',amount:100,cost:10,costBasisReleased:110}),-10);
+assert.equal(ctx.accountingTotals([{current:800,invested:800,transactions:[{type:'sell',amount:800}]}]).missing,1);
+console.log('PASS accounting: realized losses/gains, reinvestment, fees, archived sales, external/internal cash and legacy uncertainty');
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../chart.js'),'utf8').split('const chartOriginalRender=')[0],ctx);
+const period=ctx.portfolioPeriod([{date:'2026-12-11',current:800,transactions:[{...sale,date:'2026-12-07'},{type:'buy',amount:800,cost:0,settlement:'cash',date:'2026-12-07'}]}],[{date:'2026-12-04',total:1000}],'week',new Date('2026-12-11T12:00:00'));
+assert.equal(period.change,-20);assert.equal(period.netFlows,0);
+console.log('PASS period: internal loss-making sale and reinvestment preserve -20% return');

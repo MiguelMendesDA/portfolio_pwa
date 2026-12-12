@@ -4,6 +4,7 @@ function portfolioHistoryEntries(positions, history) {
   const titles = {buy:'Compra',sell:'Venda',withdrawal:'Levantamento'};
   for (const asset of positions) {
     for (const transaction of asset.transactions || []) {
+      if(transaction.hiddenFromHistory)continue;
       const title = `${titles[transaction.type] || 'Operação'} · ${asset.name}`;
       const activity = history.find(h => !used.has(h) && (
         transaction.id && h.transactionId === transaction.id ||
@@ -12,11 +13,11 @@ function portfolioHistoryEntries(positions, history) {
       ));
       if (activity) used.add(activity);
       entries.push({asset,transaction,activity,date:transaction.date,title,
-        detail:`${money(transaction.amount)} · Custos: ${money(transaction.cost)}${transaction.units != null ? ` · ${transaction.units} UP` : ''}`});
+        detail:`${money(transaction.amount)} · Custos: ${money(transaction.cost)}${transaction.units != null ? ` · ${transaction.units} UP` : ''}${['sell','withdrawal'].includes(transaction.type)?' · Resultado realizado: '+(transactionRealized(transaction)===null?'por reconciliar':money(transactionRealized(transaction))):''}`});
     }
   }
   for (const activity of history) {
-    if (used.has(activity)) continue;
+    if (used.has(activity)||positions.some(p=>(p.transactions||[]).some(t=>t.hiddenFromHistory&&t.id===activity.transactionId))) continue;
     const matches = positions.filter(p => activity.assetId ? p.id === activity.assetId : activity.title?.endsWith(' · '+p.name));
     entries.push({asset:matches.length === 1 ? matches[0] : null,activity,date:activity.date,
       title:activity.title,detail:`${activity.detail || ''} · ${money(activity.value)}`});
@@ -40,10 +41,10 @@ let showAssetHistory;
     <label>Valor do registo<input name="amount" type="number" min="0" step="0.01" required></label>
     <label data-transaction>Custos da operação<input name="cost" type="number" min="0" step="0.01"></label>
     <label data-units>Quantidade de UP da operação<input name="units" type="number" min="0.000001" step="any"></label>
-    <label>Notas<input name="note" maxlength="500"></label>
-    <p>Esta edição corrige o histórico. O valor atual da posição mantém-se. Se a correção também afetar o capital ou as UP atuais, ajusta-os abaixo.</p>
+    <label data-cost-basis>Custo de aquisição da parte vendida<input name="costBasis" type="number" min="0" step="0.01"><small>Inclui os custos de compra atribuídos à parte vendida. Obrigatório para apurar o resultado realizado.</small></label><label>Notas<input name="note" maxlength="500"></label>
+    <p>Esta edição corrige o histórico. Confirma abaixo o capital, as UP e o valor atual após a correção. Nas operações internas, a diferença é também aplicada ao dinheiro disponível.</p>
     <label data-position>Capital investido atual<input name="invested" type="number" min="0" step="0.01"></label>
-    <label data-current-units>UP atuais<input name="positionUnits" type="number" min="0" step="any"></label>
+    <label data-position-value>Valor atual da posição<input name="positionValue" type="number" min="0" step="0.01"></label><label data-current-units>UP atuais<input name="positionUnits" type="number" min="0" step="any"></label>
     <p class="valuation-error" role="alert" hidden></p>
     <div class="valuation-actions"><button type="button" class="ghost-btn danger-btn" data-delete-history>Eliminar registo</button><button type="button" class="ghost-btn" data-cancel>Cancelar</button><button type="submit" class="primary-btn">Guardar alterações</button></div></form>`;
   document.body.appendChild(dialog);
@@ -64,13 +65,13 @@ let showAssetHistory;
     const {asset,transaction,activity}=entry;
     if(transaction && (!state.positions.includes(asset) || !asset.transactions?.includes(transaction)))return;
     if(!transaction && !(state.history || []).includes(activity))return;
-    if(!confirm(`Eliminar “${entry.title}” de ${entry.date ? dateFmt(entry.date) : 'data desconhecida'}?\n\nO registo será removido do histórico. O capital investido, as UP e o valor atual do ativo mantêm-se. Esta ação não pode ser desfeita.`))return;
+    if(!confirm(`Eliminar “${entry.title}” de ${entry.date ? dateFmt(entry.date) : 'data desconhecida'}?\n\nO registo deixa de aparecer no histórico. As operações contabilizadas continuam a contar para o saldo e o resultado. O capital investido, as UP e o valor atual do ativo mantêm-se. Esta ação não pode ser desfeita.`))return;
     const previousHistory=state.history, previousTransactions=asset?.transactions;
-    if(transaction)asset.transactions=asset.transactions.filter(t=>t!==transaction);
+    if(transaction&&(transaction.accountingVersion||transaction.costBasisReleased!=null))transaction.hiddenFromHistory=true;else if(transaction)asset.transactions=asset.transactions.filter(t=>t!==transaction);
     state.history=(state.history || []).filter(h=>h!==activity && !(transaction?.id && h.transactionId===transaction.id && h.assetId===asset.id));
     try {save()} catch {
       state.history=previousHistory;
-      if(transaction)asset.transactions=previousTransactions;
+      if(transaction){asset.transactions=previousTransactions;if(transaction.accountingVersion||transaction.costBasisReleased!=null)delete transaction.hiddenFromHistory;}
       activePortfolio().history=previousHistory;
       toast('Não foi possível guardar a eliminação. Tenta novamente.');return;
     }
@@ -92,11 +93,14 @@ let showAssetHistory;
     input('date').value = selected.date || '';
     input('amount').value = t ? t.amount : h.value;
     input('cost').value = t?.cost || 0;
+    input('costBasis').value=t?.costBasisReleased??'';
+    const needsBasis=!!t&&['sell','withdrawal'].includes(t.type);dialog.querySelector('[data-cost-basis]').hidden=!needsBasis;input('costBasis').disabled=!needsBasis;input('costBasis').required=needsBasis;
     input('units').value = t?.units ?? '';
     input('note').value = t ? t.note || '' : h.detail || '';
     input('invested').value = asset?.invested ?? '';
+    input('positionValue').value=asset?.current??'';
     input('positionUnits').value = asset?.units ?? '';
-    for(const [selector,visible] of [['[data-transaction]',!!t],['[data-units]',t?.units!=null],['[data-position]',!!asset],['[data-current-units]',asset?.units!=null]]) {
+    for(const [selector,visible] of [['[data-transaction]',!!t],['[data-units]',t?.units!=null],['[data-position]',!!asset&&!asset.accountingCash],['[data-current-units]',asset?.units!=null],['[data-position-value]',!!asset&&!asset.accountingCash]]) {
       const label=dialog.querySelector(selector);label.hidden=!visible;label.querySelector('input').disabled=!visible;
     }
     error.hidden=true;dialog.showModal();input('date').focus();
@@ -107,23 +111,30 @@ let showAssetHistory;
     if(combinedView || !selected || !form.reportValidity())return;
     const {transaction:t,activity:h,asset} = selected;
     if(asset && !state.positions.includes(asset))return;
-    const numbers=['amount','cost','units','invested','positionUnits'].filter(k=>!input(k).disabled);
+    const numbers=['amount','cost','units','invested','positionUnits','positionValue','costBasis'].filter(k=>!input(k).disabled);
     if(numbers.some(k=>input(k).value==='' || !Number.isFinite(Number(input(k).value)) || Number(input(k).value)<0)) {
       error.textContent='Preenche os valores com números válidos.';error.hidden=false;return;
     }
     const date=input('date').value, amount=Number(input('amount').value), note=input('note').value.trim();
+    if(t?.accountingVersion){
+      const revised={...t,amount,cost:Number(input('cost').value)};
+      try{applyCash(transactionCash(revised)-transactionCash(t),t.currency||asset.currency,date)}catch(cause){error.textContent=cause.message;error.hidden=false;return}
+    }
     if(t) {
+      if(!input('costBasis').disabled)t.costBasisReleased=Number(input('costBasis').value);
       Object.assign(t,{date,amount,cost:Number(input('cost').value),note,editedAt:new Date().toISOString()});
       if(t.units!=null)t.units=Number(input('units').value);
       if(h){h.date=date;h.detail=`${money(amount)} · Custos: ${money(t.cost)}${t.units!=null?' · '+t.units+' UP':''}`}
     } else {h.date=date;h.value=amount;h.detail=note;h.editedAt=new Date().toISOString()}
     // A snapshot total cannot be reconstructed from a corrected historical record.
     if(h)delete h.total;
-    if(asset){asset.invested=Number(input('invested').value);if(asset.units!=null)asset.units=Number(input('positionUnits').value);
+    if(asset&&!asset.accountingCash){asset.current=Number(input('positionValue').value);asset.invested=Number(input('invested').value);if(asset.units!=null)asset.units=Number(input('positionUnits').value);
       if(t?.type==='buy' && asset.purchaseDate===selected.date)asset.purchaseDate=(asset.transactions||[]).filter(x=>x.type==='buy').map(x=>x.date).sort()[0] || date;
     }
     save();dialog.close();render();toast('Registo corrigido');
   };
+  const commitHistory=form.onsubmit;
+  form.onsubmit=function(event){const before=JSON.stringify(state);try{commitHistory.call(form,event)}catch(cause){event.preventDefault();state=JSON.parse(before);const portfolio=activePortfolio();state.positions=portfolio.positions;state.history=portfolio.history;try{localStorage.setItem(KEY,before)}catch{}error.textContent='Não foi possível guardar a correção. Fecha e volta a abrir este registo.';error.hidden=false;selected=null;}};
   const previousRender=render;
   render=function(){previousRender();draw()};
   draw();
