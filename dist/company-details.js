@@ -58,7 +58,7 @@ function allocationPeriod(rows,range,now=new Date()){
   document.querySelector('#legend').addEventListener('click',event=>{
     const button=event.target.closest('[data-company],[data-sector]');if(!button)return;
     const sector=button.hasAttribute('data-sector');
-    const name=sector?button.dataset.sector:button.dataset.company,portfolios=combinedView?state.portfolios.filter(p=>p.includeCombined===true):[activePortfolio()];
+    const name=sector?button.dataset.sector:button.dataset.company,portfolios=combinedView?combinedPortfolios():[activePortfolio()];
     const matches=portfolios.flatMap(portfolio=>(portfolio.positions||[]).filter(p=>sector?defaultSector(p)===name:normalise(p.name)===normalise(name)).map(position=>({portfolio,position})));
     if(!matches.length)return;
     dialog.querySelector('#company-title').textContent=sector?'Setor · '+name:name;

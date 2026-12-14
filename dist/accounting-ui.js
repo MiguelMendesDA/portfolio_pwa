@@ -25,7 +25,7 @@
   const originalOpen=openModal;openModal=function(id){if(state.positions.find(p=>p.id===id)?.accountingCash){openCash();return}originalOpen(id)};
   document.querySelector('#holdings-body').addEventListener('click',event=>{const b=event.target.closest('[data-valuation]');if(b&&state.positions.find(p=>p.id===b.dataset.valuation)?.accountingCash){event.preventDefault();event.stopImmediatePropagation();openCash()}},true);
   function update(){
-    const portfolios=combinedView?state.portfolios.filter(p=>p.includeCombined):[activePortfolio()];
+    const portfolios=combinedView?combinedPortfolios():[activePortfolio()];
     const archive=portfolios.flatMap(p=>p.archivedTransactions||[]),totals=accountingTotals(state.positions,archive);
     const formatted=value=>(value>=0?'+ ':'')+money(value);
     summary.querySelector('[data-realized]').textContent=totals.missing?'Por reconciliar':formatted(totals.realized);

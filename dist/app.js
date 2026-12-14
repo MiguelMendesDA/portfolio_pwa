@@ -7,6 +7,9 @@ const KEY='patrimonio-data-v1';
 const seed={positions:[{id:'p1',name:'Apple Inc.',ticker:'AAPL',type:'stock',currency:'EUR',invested:4200,current:4860,date:'2026-12-09',note:'Fecho de dezembro'},{id:'p2',name:'Seguro Horizonte',ticker:'Fidelidade',type:'insurance',currency:'EUR',invested:12000,current:12684,date:'2026-11-30',note:'Extrato anual'},{id:'p3',name:'Microsoft Corp.',ticker:'MSFT',type:'stock',currency:'EUR',invested:2800,current:3115,date:'2026-11-21',note:'Atualização manual'}],history:[],notes:''};
 let state=JSON.parse(localStorage.getItem(KEY)||'null')||seed;
 if(!state.portfolios){const legacy={id:'portfolio-main',name:'Portfólio principal',positions:state.positions||[],history:state.history||[],notes:state.notes||''};state={...state,activePortfolioId:legacy.id,portfolios:[legacy]}}
+if(!Array.isArray(state.combinations))state.combinations=[{id:'combined-main',name:'Combinado principal',portfolioIds:state.portfolios.filter(p=>p.includeCombined===true).map(p=>p.id)}];
+const activeCombination=()=>state.combinations.find(g=>g.id===state.activeCombinationId)||state.combinations[0];
+const combinedPortfolios=()=>{const ids=new Set(activeCombination()?.portfolioIds||[]);return state.portfolios.filter(p=>ids.has(p.id))};
 const activePortfolio=()=>state.portfolios.find(p=>p.id===state.activePortfolioId)||state.portfolios[0];
 if(activePortfolio()){state.activePortfolioId=activePortfolio().id;state.positions=activePortfolio().positions||[];state.history=activePortfolio().history||[];state.notes=activePortfolio().notes||''}
 const money=n=>new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(Number(n)||0);
