@@ -1,13 +1,13 @@
 let chartRange='1y';
-const chartRangeLabels={'1y':'1 ano',ytd:'YTD',month:'Mês',week:'Semana',all:'Desde o início'};
+const chartRangeLabels={'1y':'1 ano','3y':'3 anos','5y':'5 anos',ytd:'YTD',month:'Mês',week:'Semana',all:'Desde o início'};
 function chartDate(date){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
 function portfolioPeriod(positions,history,range,now=new Date()){
   const today=chartDate(now),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   if(range==='week')start.setDate(start.getDate()-7);
   if(range==='ytd')start.setMonth(0,1);
-  if(range==='month'||range==='1y'){
+  if(range==='month'||['1y','3y','5y'].includes(range)){
     const day=start.getDate();start.setDate(1);
-    if(range==='month')start.setMonth(start.getMonth()-1);else start.setFullYear(start.getFullYear()-1);
+    if(range==='month')start.setMonth(start.getMonth()-1);else start.setFullYear(start.getFullYear()-Number(range.slice(0,-1)));
     const lastDay=new Date(start.getFullYear(),start.getMonth()+1,0).getDate();start.setDate(Math.min(day,lastDay));
   }
   const cutoff=range==='all'?'0000-01-01':chartDate(start),byDate=new Map();
@@ -38,7 +38,7 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   }
   const denominator=sufficient?baseline.value+weightedFlows:0;
   const change=sufficient&&denominator>0?(end.value-baseline.value-netFlows)/denominator*100:null;
-  return {points,baseline,end,partial,change,netFlows,reason:!sufficient?'Histórico insuficiente':denominator<=0?'Capital de referência insuficiente':''};
+  return {points,baseline,end,partial,change,netFlows,cutoff,reason:!sufficient?'Histórico insuficiente':denominator<=0?'Capital de referência insuficiente':''};
 }
 const chartOriginalRender=render;
 render=function(){chartOriginalRender();drawPortfolioChart()};
