@@ -35,7 +35,7 @@
   calculator.querySelector('[data-sum-add]').onclick=()=>addValue().focus();
   function resetCalculator(){summing=false;sumFields.hidden=true;value.readOnly=false;rows.replaceChildren();toggle.textContent='Somar vários valores';calculator.querySelector('[data-sum-result]').textContent=''}
   const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='ghost-btn';historyButton.textContent='Ver histórico';dialog.querySelector('.valuation-actions').prepend(historyButton);historyButton.onclick=()=>{dialog.close();showAssetHistory(selectedId)};
-  const transact=document.createElement('button');transact.type='button';transact.className='ghost-btn';transact.textContent='Nova transação';
+  const transact=document.createElement('button');transact.type='button';transact.className='ghost-btn';transact.textContent='Reforçar / nova transação';
   dialog.querySelector('.valuation-actions').prepend(transact);
   transact.onclick=()=>{if(combinedView)return;dialog.close();openModal(selectedId);const kind=document.querySelector('#operation-kind');kind.value='buy';kind.dispatchEvent(new Event('change'));document.querySelector('#modal-title').textContent='Nova transação';document.querySelector('#operation-value').focus()};
   function removeAsset(id){

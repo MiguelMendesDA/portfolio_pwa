@@ -41,7 +41,7 @@ let showAssetHistory;
     <label>Valor do registo<input name="amount" type="number" min="0" step="0.01" required></label>
     <label data-transaction>Custos da operação<input name="cost" type="number" min="0" step="0.01"></label>
     <label data-units>Quantidade de UP da operação<input name="units" type="number" min="0.000001" step="any"></label>
-    <label data-cost-basis>Custo de aquisição da parte vendida<input name="costBasis" type="number" min="0" step="0.01"><small>Inclui os custos de compra atribuídos à parte vendida. Obrigatório para apurar o resultado realizado.</small></label><label>Notas<input name="note" maxlength="500"></label>
+    <label data-sale-settlement>Destino do dinheiro da venda<select name="settlement"><option value="keep">Manter registo antigo</option><option value="cash">Dinheiro disponível no portfólio</option><option value="external">Dinheiro retirado do portfólio</option></select><small>Ao mudar uma saída para dinheiro interno, o valor líquido é creditado no saldo disponível. Não altera a posição vendida.</small></label><label data-cost-basis>Custo de aquisição da parte vendida<input name="costBasis" type="number" min="0" step="0.01"><small>Inclui os custos de compra atribuídos à parte vendida. Obrigatório para apurar o resultado realizado.</small></label><label>Notas<input name="note" maxlength="500"></label>
     <p>Esta edição corrige o histórico. Confirma abaixo o capital, as UP e o valor atual após a correção. Nas operações internas, a diferença é também aplicada ao dinheiro disponível.</p>
     <label data-position>Capital investido atual<input name="invested" type="number" min="0" step="0.01"></label>
     <label data-position-value>Valor atual da posição<input name="positionValue" type="number" min="0" step="0.01"></label><label data-current-units>UP atuais<input name="positionUnits" type="number" min="0" step="any"></label>
@@ -94,6 +94,7 @@ let showAssetHistory;
     input('amount').value = t ? t.amount : h.value;
     input('cost').value = t?.cost || 0;
     input('costBasis').value=t?.costBasisReleased??'';
+    dialog.querySelector('[data-sale-settlement]').hidden=t?.type!=='sell';input('settlement').disabled=t?.type!=='sell';input('settlement').value=t?.settlement||'keep';
     const needsBasis=!!t&&['sell','withdrawal'].includes(t.type);dialog.querySelector('[data-cost-basis]').hidden=!needsBasis;input('costBasis').disabled=!needsBasis;input('costBasis').required=needsBasis;
     input('units').value = t?.units ?? '';
     input('note').value = t ? t.note || '' : h.detail || '';
@@ -116,11 +117,14 @@ let showAssetHistory;
       error.textContent='Preenche os valores com números válidos.';error.hidden=false;return;
     }
     const date=input('date').value, amount=Number(input('amount').value), note=input('note').value.trim();
-    if(t?.accountingVersion){
-      const revised={...t,amount,cost:Number(input('cost').value)};
+    const settlement=t?.type==='sell'&&input('settlement').value!=='keep'?input('settlement').value:t?.settlement;
+    if(t?.type==='sell'&&Number(input('cost').value)>amount){error.textContent='Os custos não podem exceder o valor da venda.';error.hidden=false;return}
+    if(t?.accountingVersion||(t?.type==='sell'&&settlement==='cash')){
+      const revised={...t,amount,cost:Number(input('cost').value),settlement};
       try{applyCash(transactionCash(revised)-transactionCash(t),t.currency||asset.currency,date)}catch(cause){error.textContent=cause.message;error.hidden=false;return}
     }
     if(t) {
+      if(t.type==='sell'&&settlement){t.settlement=settlement;if(settlement==='cash'){t.accountingVersion=1;t.currency=t.currency||asset.currency}}
       if(!input('costBasis').disabled)t.costBasisReleased=Number(input('costBasis').value);
       Object.assign(t,{date,amount,cost:Number(input('cost').value),note,editedAt:new Date().toISOString()});
       if(t.units!=null)t.units=Number(input('units').value);

@@ -12,9 +12,13 @@
   const kind=fields.querySelector('#operation-kind'), mode=fields.querySelector('#operation-mode'), units=fields.querySelector('#operation-units'), amount=fields.querySelector('#operation-value');
   const settlementLabel=document.createElement('label');settlementLabel.innerHTML='Origem / destino do dinheiro<select id="operation-settlement"><option value="external">Capital externo / retirar do portfólio</option><option value="cash">Dinheiro disponível no portfólio</option></select>';fields.querySelector('#operation-kind').closest('label').after(settlementLabel);
   const settlement=settlementLabel.querySelector('select');
+  const balance=document.createElement('p');balance.id='operation-cash-balance';balance.setAttribute('aria-live','polite');settlementLabel.after(balance);
+  function showBalance(){const currency=document.querySelector('#asset-currency').value,amount=Number(availableCash(currency)?.current||0);balance.hidden=kind.value==='edit'||kind.value==='withdrawal';balance.textContent='Disponível neste portfólio: '+new Intl.NumberFormat('pt-PT',{style:'currency',currency}).format(amount)+(kind.value==='buy'&&settlement.value==='cash'&&amount===0?' · Se a venda já foi registada, corrige o destino do dinheiro em Histórico → Editar registo.':'')}
+  settlement.onchange=showBalance;document.querySelector('#asset-currency').addEventListener('change',showBalance);
   const investedLabel=invested.closest('label').firstChild;
   const oldOpen=openModal;
   function refresh(){
+    showBalance();
     const edit=kind.value==='edit',sale=kind.value==='sell',withdrawal=kind.value==='withdrawal';
     dateLabel.hidden=edit;operationDate.disabled=edit;operationDate.required=!edit;
     // A transaction has one date. The initial purchase and valuation dates belong to position editing.
@@ -48,7 +52,7 @@
     const transaction={id:crypto.randomUUID(),recordedAt:new Date().toISOString(),type:operation,mode:mode.value,units:mode.value==='units'?qty:null,amount:value,cost:fee,date:operationDate.value,currency,settlement:operation==='withdrawal'?'external':settlement.value,accountingVersion:1};
     if(operation==='sell'||operation==='withdrawal')transaction.costBasisReleased=roundMoney(Number(old.invested)-Number(invested.value));
     const cashDelta=transactionCash(transaction);
-    if(operation!=='edit'&&Number(availableCash(currency)?.current||0)+cashDelta<-.001){event.preventDefault();toast('Dinheiro disponível insuficiente. Escolhe capital externo ou regista uma entrada de dinheiro.');return}
+    if(operation!=='edit'&&Number(availableCash(currency)?.current||0)+cashDelta<-.001){event.preventDefault();toast('Saldo interno insuficiente. Se a venda já existe, corrige o destino em Histórico → Editar registo → Dinheiro disponível no portfólio.');return}
     const priorTransactions=Array.isArray(old?.transactions)?old.transactions.slice():[], priorUnits=old?.units;previousSubmit.call(form,event);const saved=id?state.positions.find(p=>p.id===id):state.positions[0];if(!saved)return;saved.transactions=priorTransactions;if(priorUnits!=null)saved.units=priorUnits;if(operation!=='edit'){saved.transactions.push(transaction);applyCash(cashDelta,currency,operationDate.value);if(operation==='withdrawal'){saved.invested=Number(invested.value);delete saved.units}if(mode.value==='units'&&(priorUnits!=null||!old)&&operation!=='withdrawal'){saved.units=(priorUnits||0)+(operation==='buy'?qty:-qty)}else if(mode.value==='value'&&old&&operation!=='withdrawal'){delete saved.units}if(state.history?.[0]){const title=operation==='buy'?'Compra':operation==='sell'?'Venda':'Levantamento';state.history[0].transactionId=saved.transactions[saved.transactions.length-1].id;state.history[0].date=operationDate.value;state.history[0].title=`${title} · ${saved.name}`;state.history[0].detail=`${money(value)}${mode.value==='units'?' · '+qty+' UP':''}${fee?' · Custos: '+money(fee):''}`}if(state.history?.[0])state.history[0].total=state.positions.reduce((sum,p)=>sum+Number(p.current||0),0)}save();render()};
   const commitOperation=form.onsubmit;
   form.onsubmit=function(event){
