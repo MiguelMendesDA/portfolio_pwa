@@ -11,11 +11,12 @@
     return '<dl class="company-metrics">'+items.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')+'</dl>';
   }
   document.querySelector('#legend').addEventListener('click',event=>{
-    const button=event.target.closest('[data-company]');if(!button)return;
-    const name=button.dataset.company,portfolios=combinedView?state.portfolios.filter(p=>p.includeCombined===true):[activePortfolio()];
-    const matches=portfolios.flatMap(portfolio=>(portfolio.positions||[]).filter(p=>normalise(p.name)===normalise(name)).map(position=>({portfolio,position})));
+    const button=event.target.closest('[data-company],[data-sector]');if(!button)return;
+    const sector=button.hasAttribute('data-sector');
+    const name=sector?button.dataset.sector:button.dataset.company,portfolios=combinedView?state.portfolios.filter(p=>p.includeCombined===true):[activePortfolio()];
+    const matches=portfolios.flatMap(portfolio=>(portfolio.positions||[]).filter(p=>sector?defaultSector(p)===name:normalise(p.name)===normalise(name)).map(position=>({portfolio,position})));
     if(!matches.length)return;
-    dialog.querySelector('#company-title').textContent=name;
+    dialog.querySelector('#company-title').textContent=sector?'Setor · '+name:name;
     dialog.querySelector('[data-company-scope]').textContent=(combinedView?'Portfólios incluídos no combinado':activePortfolio().name)+' · '+matches.length+' posições';
     const currencies=[...new Set(matches.map(({position:p})=>p.currency||'EUR'))];
     dialog.querySelector('[data-company-content]').innerHTML=currencies.map(currency=>{
