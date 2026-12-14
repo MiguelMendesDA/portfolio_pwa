@@ -6,6 +6,34 @@
   document.body.appendChild(dialog);
   const form=dialog.querySelector('form'), value=dialog.querySelector('#valuation-value'), date=dialog.querySelector('#valuation-date'), error=dialog.querySelector('.valuation-error');
   let selectedId=null;
+  const calculator=document.createElement('section');calculator.className='valuation-calculator';
+  calculator.innerHTML='<button type="button" class="ghost-btn" data-sum-toggle>Somar vários valores</button><div data-sum-fields hidden><p>Introduz os valores a somar. Só o total será guardado nesta posição.</p><div data-sum-rows></div><button type="button" class="text-btn" data-sum-add>+ Adicionar valor</button><output aria-live="polite" data-sum-result></output></div>';
+  value.closest('label').before(calculator);
+  const rows=calculator.querySelector('[data-sum-rows]'),sumFields=calculator.querySelector('[data-sum-fields]'),toggle=calculator.querySelector('[data-sum-toggle]');
+  let summing=false,originalValue='';
+  function calculate(){
+    const inputs=[...rows.querySelectorAll('input')];
+    const valid=inputs.every(input=>input.value!==''&&input.validity.valid&&Number.isFinite(Number(input.value)));
+    const cents=inputs.reduce((sum,input)=>sum+Math.round(Number(input.value)*100),0);
+    value.value=valid&&Number.isSafeInteger(cents)?(cents/100).toFixed(2):'';
+    const currency=state.positions.find(p=>p.id===selectedId)?.currency||'EUR';
+    calculator.querySelector('[data-sum-result]').textContent=value.value===''?'Preenche os valores para calcular o total.':'Soma: '+new Intl.NumberFormat('pt-PT',{style:'currency',currency}).format(Number(value.value));
+  }
+  function addValue(){
+    const row=document.createElement('div');row.className='valuation-sum-row';
+    row.innerHTML='<label>Valor <input type="number" min="0" step="0.01" inputmode="decimal" required></label><button type="button" class="ghost-btn" aria-label="Remover valor">×</button>';
+    rows.appendChild(row);row.querySelector('input').oninput=calculate;
+    row.querySelector('button').onclick=()=>{row.remove();if(!rows.children.length)addValue();calculate()};
+    calculate();return row.querySelector('input');
+  }
+  toggle.onclick=()=>{
+    summing=!summing;sumFields.hidden=!summing;value.readOnly=summing;
+    toggle.textContent=summing?'Introduzir apenas o total':'Somar vários valores';
+    if(summing){originalValue=value.value;rows.replaceChildren();const first=addValue();addValue();first.focus()}
+    else{if(value.value==='')value.value=originalValue;rows.replaceChildren();value.focus()}
+  };
+  calculator.querySelector('[data-sum-add]').onclick=()=>addValue().focus();
+  function resetCalculator(){summing=false;sumFields.hidden=true;value.readOnly=false;rows.replaceChildren();toggle.textContent='Somar vários valores';calculator.querySelector('[data-sum-result]').textContent=''}
   const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='ghost-btn';historyButton.textContent='Ver histórico';dialog.querySelector('.valuation-actions').prepend(historyButton);historyButton.onclick=()=>{dialog.close();showAssetHistory(selectedId)};
   const transact=document.createElement('button');transact.type='button';transact.className='ghost-btn';transact.textContent='Nova transação';
   dialog.querySelector('.valuation-actions').prepend(transact);
@@ -35,8 +63,8 @@
   function makeButtons(){document.querySelectorAll('#holdings-body tr').forEach(row=>{const edit=row.querySelector('[data-edit]'), name=row.querySelector('.asset div');if(!edit||!name||name.querySelector('.valuation-trigger'))return;const position=state.positions.find(x=>x.id===edit.dataset.edit);if(!position)return;const button=document.createElement('button');button.type='button';button.className='valuation-trigger';button.dataset.valuation=position.id;button.setAttribute('aria-label','Atualizar valor de '+position.name);while(name.firstChild)button.appendChild(name.firstChild);name.appendChild(button)})}
   const oldRender=render;
   render=function(){oldRender();makeButtons()};
-  document.querySelector('#holdings-body').addEventListener('click',event=>{const button=event.target.closest('[data-valuation]');if(!button)return;const position=state.positions.find(x=>x.id===button.dataset.valuation);if(!position)return;selectedId=position.id;dialog.querySelector('#valuation-name').textContent=position.name+' · Valor total da posição';value.value=position.current;date.value=previousBusinessDay();error.hidden=true;dialog.showModal();value.focus();value.select()});
+  document.querySelector('#holdings-body').addEventListener('click',event=>{const button=event.target.closest('[data-valuation]');if(!button)return;const position=state.positions.find(x=>x.id===button.dataset.valuation);if(!position)return;selectedId=position.id;resetCalculator();dialog.querySelector('#valuation-name').textContent=position.name+' · Valor total da posição';value.value=position.current;date.value=previousBusinessDay();error.hidden=true;dialog.showModal();value.focus();value.select()});
   dialog.querySelector('[data-cancel]').addEventListener('click',()=>dialog.close());
-  form.addEventListener('submit',event=>{event.preventDefault();const position=state.positions.find(x=>x.id===selectedId);if(!position){error.textContent='Este ativo já não está disponível.';error.hidden=false;return}const amount=Number(value.value);if(value.value===''||!Number.isFinite(amount)||amount<0||!date.value){error.textContent='Introduz um valor válido e uma data.';error.hidden=false;return}position.current=amount;position.date=date.value;state.history=state.history||[];state.history.unshift({id:crypto.randomUUID(),assetId:position.id,recordedAt:new Date().toISOString(),title:'Atualizado · '+position.name,detail:'Avaliação manual',value:amount,date:date.value,total:state.positions.reduce((sum,x)=>sum+Number(x.current||0),0)});save();dialog.close();render();toast('Valor atualizado')});
+  form.addEventListener('submit',event=>{event.preventDefault();if(summing)calculate();const position=state.positions.find(x=>x.id===selectedId);if(!position){error.textContent='Este ativo já não está disponível.';error.hidden=false;return}const amount=Number(value.value);if(value.value===''||!Number.isFinite(amount)||amount<0||!date.value){error.textContent='Introduz um valor válido e uma data.';error.hidden=false;return}position.current=amount;position.date=date.value;state.history=state.history||[];state.history.unshift({id:crypto.randomUUID(),assetId:position.id,recordedAt:new Date().toISOString(),title:'Atualizado · '+position.name,detail:'Avaliação manual',value:amount,date:date.value,total:state.positions.reduce((sum,x)=>sum+Number(x.current||0),0)});save();dialog.close();render();toast('Valor atualizado')});
   makeButtons();
 })();
