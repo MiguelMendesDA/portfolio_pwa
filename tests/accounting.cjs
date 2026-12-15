@@ -16,3 +16,14 @@ vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../chart.js
 const period=ctx.portfolioPeriod([{date:'2026-12-11',current:800,transactions:[{...sale,date:'2026-12-07'},{type:'buy',amount:800,cost:0,settlement:'cash',date:'2026-12-07'}]}],[{date:'2026-12-04',total:1000}],'week',new Date('2026-12-11T12:00:00'));
 assert.equal(period.change,-20);assert.equal(period.netFlows,0);
 console.log('PASS period: internal loss-making sale and reinvestment preserve -20% return');
+
+const unknownSale={type:'sell',amount:24000,cost:0,costBasisReleased:null,basisUnallocated:true,settlement:'cash'};
+const source={current:83000,invested:100000,costBasisUnknown:true,transactions:[unknownSale]};
+for(const target of [{current:24000,invested:24000,accountingCash:true},{current:24000,invested:24000,transactions:[{type:'buy',amount:24000,cost:0,settlement:'cash'}]}]){
+  const total=ctx.accountingTotals([source,target]);
+  assert.equal(total.result,7000);assert.equal(total.netCapital,100000);assert.equal(total.resultKnown,true);assert.equal(total.basisUnknown,true);assert.equal(total.missing,1);
+}
+assert.equal(ctx.accountingTotals([{...source,transactions:[{...unknownSale,cost:10}]},{current:23990,invested:23990}]).result,6990);
+assert.equal(ctx.accountingTotals([], [unknownSale]).resultKnown,false);
+assert.equal(ctx.accountingTotals([{...source,transactions:[{...unknownSale,basisUnallocated:false}]}]).resultKnown,false);
+console.log('PASS unknown basis: total gain preserved through sale, fees and reinvestment; incomplete legacy/archive remains unknown');

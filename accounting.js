@@ -26,7 +26,11 @@ function accountingTotals(positions,archived=[]){
   const realized=roundMoney(transactions.reduce((sum,t)=>sum+(transactionRealized(t)||0),0));
   const unrealized=roundMoney(positions.reduce((sum,p)=>sum+Number(p.current||0)-Number(p.invested||0),0));
   const invested=roundMoney(positions.reduce((sum,p)=>sum+Number(p.invested||0),0));
-  return {realized,unrealized,missing,result:roundMoney(realized+unrealized),netCapital:missing?null:roundMoney(invested-realized)};
+  const unresolved=transactions.filter(t=>transactionRealized(t)===null);
+  const resultKnown=unresolved.every(t=>t.basisUnallocated===true)&&!archived.some(t=>t.basisUnallocated);
+  const unallocated=unresolved.filter(t=>t.basisUnallocated).reduce((sum,t)=>sum+Number(t.amount)-(t.type==='sell'?Number(t.cost)||0:0),0);
+  const basisUnknown=positions.some(p=>p.costBasisUnknown===true);
+  return {realized,unrealized,basisUnknown,missing,resultKnown,result:roundMoney(realized+unrealized+unallocated),netCapital:!resultKnown?null:roundMoney(invested-realized-unallocated)};
 }
 function availableCash(currency='EUR'){
   return state.positions.find(p=>p.accountingCash===true&&p.currency===currency);

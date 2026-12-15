@@ -95,7 +95,7 @@ let showAssetHistory;
     input('cost').value = t?.cost || 0;
     input('costBasis').value=t?.costBasisReleased??'';
     dialog.querySelector('[data-sale-settlement]').hidden=t?.type!=='sell';input('settlement').disabled=t?.type!=='sell';input('settlement').value=t?.settlement||'keep';
-    const needsBasis=!!t&&['sell','withdrawal'].includes(t.type);dialog.querySelector('[data-cost-basis]').hidden=!needsBasis;input('costBasis').disabled=!needsBasis;input('costBasis').required=needsBasis;
+    const needsBasis=!!t&&['sell','withdrawal'].includes(t.type);dialog.querySelector('[data-cost-basis]').hidden=!needsBasis;input('costBasis').disabled=!needsBasis;input('costBasis').required=false;
     input('units').value = t?.units ?? '';
     input('note').value = t ? t.note || '' : h.detail || '';
     input('invested').value = asset?.invested ?? '';
@@ -112,10 +112,13 @@ let showAssetHistory;
     if(combinedView || !selected || !form.reportValidity())return;
     const {transaction:t,activity:h,asset} = selected;
     if(asset && !state.positions.includes(asset))return;
-    const numbers=['amount','cost','units','invested','positionUnits','positionValue','costBasis'].filter(k=>!input(k).disabled);
+    const numbers=['amount','cost','units','invested','positionUnits','positionValue'].filter(k=>!input(k).disabled);
     if(numbers.some(k=>input(k).value==='' || !Number.isFinite(Number(input(k).value)) || Number(input(k).value)<0)) {
       error.textContent='Preenche os valores com números válidos.';error.hidden=false;return;
     }
+    let remainingBasis=Number(input('invested').value);
+    if(t?.basisUnallocated&&input('costBasis').value!==''&&remainingBasis===Number(asset.invested)){remainingBasis-=Number(input('costBasis').value);if(remainingBasis<0){error.textContent='O custo da parte vendida excede o capital registado.';error.hidden=false;return}}
+    const manualBasisChange=asset&&Number(input('invested').value)!==Number(asset.invested);
     const date=input('date').value, amount=Number(input('amount').value), note=input('note').value.trim();
     const settlement=t?.type==='sell'&&input('settlement').value!=='keep'?input('settlement').value:t?.settlement;
     if(t?.type==='sell'&&Number(input('cost').value)>amount){error.textContent='Os custos não podem exceder o valor da venda.';error.hidden=false;return}
@@ -125,14 +128,14 @@ let showAssetHistory;
     }
     if(t) {
       if(t.type==='sell'&&settlement){t.settlement=settlement;if(settlement==='cash'){t.accountingVersion=1;t.currency=t.currency||asset.currency}}
-      if(!input('costBasis').disabled)t.costBasisReleased=Number(input('costBasis').value);
+      if(!input('costBasis').disabled){t.costBasisReleased=input('costBasis').value===''?null:Number(input('costBasis').value);if(t.costBasisReleased!==null)delete t.basisUnallocated;}
       Object.assign(t,{date,amount,cost:Number(input('cost').value),note,editedAt:new Date().toISOString()});
       if(t.units!=null)t.units=Number(input('units').value);
       if(h){h.date=date;h.detail=`${money(amount)} · Custos: ${money(t.cost)}${t.units!=null?' · '+t.units+' UP':''}`}
     } else {h.date=date;h.value=amount;h.detail=note;h.editedAt=new Date().toISOString()}
     // A snapshot total cannot be reconstructed from a corrected historical record.
     if(h)delete h.total;
-    if(asset&&!asset.accountingCash){asset.current=Number(input('positionValue').value);asset.invested=Number(input('invested').value);if(asset.units!=null)asset.units=Number(input('positionUnits').value);
+    if(asset&&!asset.accountingCash){asset.costBasisUnknown=(asset.transactions||[]).some(t=>transactionRealized(t)===null);asset.current=Number(input('positionValue').value);asset.invested=remainingBasis;if(manualBasisChange){asset.costBasisUnknown=false;(asset.transactions||[]).forEach(t=>delete t.basisUnallocated)}if(asset.units!=null)asset.units=Number(input('positionUnits').value);
       if(t?.type==='buy' && asset.purchaseDate===selected.date)asset.purchaseDate=(asset.transactions||[]).filter(x=>x.type==='buy').map(x=>x.date).sort()[0] || date;
     }
     save();dialog.close();render();toast('Registo corrigido');

@@ -15,7 +15,7 @@
         if(!row.dataset.positionId){const empty=row.querySelector('[colspan]');if(empty)empty.colSpan=id==='positions-body'?6:8;return}
         const position=state.positions.find(x=>x.id===row.dataset.positionId);
         const units=Number(position?.units), invested=Number(position?.invested);
-        const valid=position&&(position.type==='stock'||position.type==='insurance')&&Number.isFinite(units)&&units>0&&Number.isFinite(invested)&&invested>=0;
+        const valid=position&&!position.costBasisUnknown&&(position.type==='stock'||position.type==='insurance')&&Number.isFinite(units)&&units>0&&Number.isFinite(invested)&&invested>=0;
         const cell=document.createElement('td');cell.className='value';
         const currency=['EUR','USD'].includes(position?.currency)?position.currency:'EUR';
         cell.textContent=valid?new Intl.NumberFormat('pt-PT',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:4}).format(invested/units):'—';

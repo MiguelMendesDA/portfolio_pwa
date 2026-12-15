@@ -42,7 +42,7 @@ function allocationPeriod(rows,range,now=new Date()){
     }
     const current=positions.reduce((sum,p)=>sum+Number(p.current||0),0),invested=positions.reduce((sum,p)=>sum+Number(p.invested||0),0),gain=current-invested;
     const accounting=accountingTotals(positions),profit=value=>amount(value,currency);
-    const items=[['Valor atual',profit(current)],['Capital nas posições',profit(invested)],['Ganho / perda por realizar',profit(gain)],['Rentabilidade das posições atuais',invested>0?pct(gain/invested*100):'—'],['Resultado realizado registado',accounting.missing?'Por reconciliar':profit(accounting.realized)],['Resultado registado total',accounting.missing?'Por reconciliar':profit(accounting.result)]];
+    const items=[['Valor atual',profit(current)],['Capital nas posições',accounting.basisUnknown?'Por apurar':profit(invested)],['Ganho / perda por realizar',accounting.basisUnknown?'Por apurar':profit(gain)],['Rentabilidade das posições atuais',!accounting.basisUnknown&&invested>0?pct(gain/invested*100):'—'],['Resultado realizado registado',accounting.missing?'Por reconciliar':profit(accounting.realized)],['Resultado registado total',!accounting.resultKnown?'Por reconciliar':profit(accounting.result)]];
     return '<dl class="company-metrics">'+items.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')+'</dl>';
   }
   function drawDetails(){
@@ -50,7 +50,7 @@ function allocationPeriod(rows,range,now=new Date()){
     dialog.querySelector('[data-company-content]').innerHTML=currencies.map(currency=>{
       const rows=selectedMatches.filter(({position:p})=>(p.currency||'EUR')===currency);
       return `<section><h3>${esc(currency)}</h3>${metrics(rows,currency)}<h3>Por portfólio</h3>${rows.map(({portfolio,position:p})=>{
-        const units=Number(p.units),avg=p.units!=null&&units>0?amount(Number(p.invested||0)/units,currency):'—';
+        const units=Number(p.units),avg=!p.costBasisUnknown&&p.units!=null&&units>0?amount(Number(p.invested||0)/units,currency):'—';
         return `<article class="company-position"><h4>${esc(portfolio.name)}</h4><p>${esc(p.name)} · ${esc(defaultSector(p))}</p>${metrics([{portfolio,position:p}],currency)}<p>UP: ${p.units==null?'—':esc(p.units)} · Preço médio / UP: ${esc(avg)}</p><p>Última avaliação: ${p.date?esc(dateFmt(p.date)):'Sem data'}</p></article>`;
       }).join('')}</section>`;
     }).join('')+'<p class="company-footnote">Na posição atual, a rentabilidade compara valor e capital. Nos períodos, é estimada com ajuste aos movimentos e depende das avaliações guardadas. Mês e semana são períodos móveis. UP e preço médio referem-se à posição atual. Os resultados realizados são apresentados separadamente e incluem os custos registados. Posições eliminadas não estão incluídas neste detalhe. Moedas diferentes são apresentadas separadamente.</p>';

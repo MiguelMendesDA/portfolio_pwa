@@ -29,10 +29,12 @@
     const archive=portfolios.flatMap(p=>p.archivedTransactions||[]),totals=accountingTotals(state.positions,archive);
     const formatted=value=>(value>=0?'+ ':'')+money(value);
     summary.querySelector('[data-realized]').textContent=totals.missing?'Por reconciliar':formatted(totals.realized);
-    summary.querySelector('[data-unrealized]').textContent=formatted(totals.unrealized);
+    summary.querySelector('[data-unrealized]').textContent=totals.basisUnknown?'Por apurar':formatted(totals.unrealized);
     summary.querySelector('[data-capital]').textContent=totals.netCapital===null?'—':money(totals.netCapital);
-    summary.querySelector('[data-accounting-status]').textContent=totals.missing?`${totals.missing} vendas/levantamentos antigos sem custo de aquisição. Em Histórico → Editar registo, indica o custo da parte vendida. O resultado acumulado só fica completo após esta reconciliação.`:'Resultado acumulado = realizado + por realizar. O reinvestimento preserva o resultado da venda.';
-    const gain=document.querySelector('#total-gain');gain.textContent=totals.missing?'Resultado acumulado por reconciliar':formatted(totals.result)+' · resultado acumulado';gain.classList.toggle('negative',!totals.missing&&totals.result<0);
+    summary.querySelector('[data-accounting-status]').textContent=totals.missing?`${totals.missing} vendas/levantamentos sem custo de aquisição. Em Histórico → Editar registo, indica o custo da parte vendida. A divisão entre realizado e por realizar fica por apurar; o resultado conjunto é mostrado quando o capital total está identificado.`:'Resultado acumulado = realizado + por realizar. O reinvestimento preserva o resultado da venda.';
+    if(totals.basisUnknown)document.querySelector('#invested-value').textContent='Por apurar';
+    document.querySelectorAll('#holdings-body tr,#positions-body tr').forEach(row=>{const p=state.positions.find(p=>p.id===row.dataset.positionId);if(!p?.costBasisUnknown)return;[...row.cells].forEach(cell=>{if(['INVESTIDO','GANHO / PERDA','VARIAÇÃO'].includes(cell.dataset.label)){cell.textContent='Por apurar';cell.classList.remove('positive','negative')}})});
+    const gain=document.querySelector('#total-gain');gain.textContent=!totals.resultKnown?'Resultado acumulado por reconciliar':formatted(totals.result)+' · resultado acumulado';gain.classList.toggle('negative',totals.resultKnown&&totals.result<0);
     controls.querySelector('[data-cash]').textContent=['EUR','USD'].map(currency=>currency+': '+new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2}).format(Number(availableCash(currency)?.current||0))).join(' · ');
     controls.querySelector('button').disabled=combinedView;
   }
