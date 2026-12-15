@@ -12,6 +12,9 @@ assert.equal(context.portfolioPeriod(positions,[{date:'2026-12-04',total:160},..
 assert.equal(context.portfolioPeriod([{date:'2026-03-31',current:150}],[{date:'2026-02-28',total:100}],'month',new Date('2026-03-31T12:00:00')).change,50);
 assert.equal(context.portfolioPeriod([{date:'2026-11-01',current:100}],[{date:'2026-10-01',total:50}],'week',now).change,null);
 console.log('PASS: range baselines, positive/negative/zero, missing and partial history, duplicate/future dates, calendar month and stale data');
+const heatmap=context.monthlyReturns([{current:1100,date:'2026-03-31',transactions:[]}],[{date:'2025-12-31',total:1000},{date:'2026-01-31',total:1050},{date:'2026-02-28',total:1000},{date:'2026-03-31',total:1100}],new Date('2026-03-31T12:00:00'));
+assert.equal(heatmap[0].value,5);assert.equal(heatmap[1].value,-(50/1050)*100);assert.equal(heatmap[2].value,10);assert.equal(heatmap[3].value,null);
+console.log('PASS: monthly heatmap returns and empty months');
 const base=[{date:'2026-12-04',total:1000}];
 const result=(current,transactions)=>context.portfolioPeriod([{date:'2026-12-11',current,transactions}],base,'week',now);
 assert.equal(result(2000,[{type:'buy',amount:1000,date:'2026-12-07'}]).change,0);

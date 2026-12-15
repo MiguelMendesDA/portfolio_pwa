@@ -40,6 +40,26 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   const change=sufficient&&denominator>0?(end.value-baseline.value-netFlows)/denominator*100:null;
   return {points,baseline,end,partial,change,netFlows,cutoff,reason:!sufficient?'Histórico insuficiente':denominator<=0?'Capital de referência insuficiente':''};
 }
+function monthlyReturns(positions,history,now=new Date()){
+  const year=now.getFullYear(),today=chartDate(now),validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date<=today,records=[];
+  for(const entry of history||[])if(validDate(entry.date)&&Number.isFinite(Number(entry.total))&&Number(entry.total)>=0)records.push({date:entry.date,value:Number(entry.total)});
+  const currentDate=positions.map(p=>p.date).filter(validDate).sort().at(-1),current=positions.reduce((sum,p)=>sum+Number(p.current||0),0);
+  if(currentDate)records.push({date:currentDate,value:current});
+  records.sort((a,b)=>a.date.localeCompare(b.date));
+  const months=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],transactions=positions.flatMap(p=>p.transactions||[]),result=[];
+  for(let month=0;month<12;month++){
+    const start=`${year}-${String(month+1).padStart(2,'0')}-01`,end=`${year}-${String(month+1).padStart(2,'0')}-${String(new Date(year,month+1,0).getDate()).padStart(2,'0')}`;
+    const finish=records.filter(r=>r.date>=start&&r.date<=end).at(-1),previous=records.filter(r=>r.date<start).at(-1);
+    let value=null;
+    if(finish&&previous&&finish.date>previous.date){
+      const time=date=>new Date(date+'T12:00:00Z').getTime(),duration=time(finish.date)-time(previous.date);let net=0,weighted=0;
+      for(const t of transactions){if(!validDate(t.date)||t.date<=previous.date||t.date>finish.date)continue;const amount=Number(t.amount),cost=Number(t.cost)||0;if(!Number.isFinite(amount)||amount<0)continue;const flow=typeof transactionExternal==='function'?transactionExternal(t):0;net+=flow;weighted+=flow*(time(finish.date)-time(t.date))/duration}
+      const denominator=previous.value+weighted;if(denominator>0)value=(finish.value-previous.value-net)/denominator*100;
+    }
+    result.push({month,label:months[month],value,date:finish?.date||null});
+  }
+  return result;
+}
 const chartOriginalRender=render;
 render=function(){chartOriginalRender();drawPortfolioChart()};
 function drawPortfolioChart(){
