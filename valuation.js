@@ -65,6 +65,22 @@
   render=function(){oldRender();makeButtons()};
   document.querySelector('#holdings-body').addEventListener('click',event=>{const button=event.target.closest('[data-valuation]');if(!button)return;const position=state.positions.find(x=>x.id===button.dataset.valuation);if(!position)return;selectedId=position.id;resetCalculator();dialog.querySelector('#valuation-name').textContent=position.name+' · Valor total da posição';value.value=position.current;date.value=previousBusinessDay();error.hidden=true;dialog.showModal();value.focus();value.select()});
   dialog.querySelector('[data-cancel]').addEventListener('click',()=>dialog.close());
-  form.addEventListener('submit',event=>{event.preventDefault();if(summing)calculate();const position=state.positions.find(x=>x.id===selectedId);if(!position){error.textContent='Este ativo já não está disponível.';error.hidden=false;return}const amount=Number(value.value);if(value.value===''||!Number.isFinite(amount)||amount<0||!date.value){error.textContent='Introduz um valor válido e uma data.';error.hidden=false;return}position.current=amount;position.date=date.value;state.history=state.history||[];state.history.unshift({id:crypto.randomUUID(),assetId:position.id,recordedAt:new Date().toISOString(),title:'Atualizado · '+position.name,detail:'Avaliação manual',value:amount,date:date.value,total:state.positions.reduce((sum,x)=>sum+Number(x.current||0),0)});save();dialog.close();render();toast('Valor atualizado')});
+  form.addEventListener('submit',event=>{
+    event.preventDefault();if(summing)calculate();
+    const position=state.positions.find(x=>x.id===selectedId);
+    if(!position){error.textContent='Este ativo já não está disponível.';error.hidden=false;return}
+    const amount=Number(value.value);
+    if(value.value===''||!Number.isFinite(amount)||amount<0||!date.value){error.textContent='Introduz um valor válido e uma data.';error.hidden=false;return}
+    state.history=state.history||[];
+    // Recover a newer manual valuation even if a previous retroactive entry overwrote the position.
+    const latest=state.history.filter(h=>h.assetId===position.id&&h.detail==='Avaliação manual'&&typeof h.value==='number'&&Number.isFinite(h.value)&&h.date>position.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    if(latest){position.current=latest.value;position.date=latest.date}
+    const retroactive=!!position.date&&date.value<position.date;
+    if(!retroactive){position.current=amount;position.date=date.value}
+    const entry={id:crypto.randomUUID(),assetId:position.id,recordedAt:new Date().toISOString(),title:'Atualizado · '+position.name,detail:'Avaliação manual',value:amount,date:date.value};
+    // Today's portfolio total is not a historical snapshot for a backdated valuation.
+    if(!retroactive)entry.total=state.positions.reduce((sum,x)=>sum+Number(x.current||0),0);
+    state.history.unshift(entry);save();dialog.close();render();toast(retroactive?'Avaliação guardada no histórico. O valor atual mantém a data mais recente.':'Valor atualizado');
+  });
   makeButtons();
 })();
