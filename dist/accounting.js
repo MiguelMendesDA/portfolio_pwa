@@ -12,6 +12,15 @@ function transactionRealized(t){
   if(t.costBasisReleased==null)return null;
   return roundMoney(Number(t.amount)-(t.type==='sell'?(Number(t.cost)||0):0)-Number(t.costBasisReleased));
 }
+function latestDailyReturn(history=[]){
+  const records=(history||[]).filter(entry=>/^\d{4}-\d{2}-\d{2}$/.test(entry.date||'')&&Number.isFinite(Number(entry.total))&&Number(entry.total)>=0).slice().sort((a,b)=>{
+    const date=b.date.localeCompare(a.date);
+    return date||String(b.recordedAt||b.id||'').localeCompare(String(a.recordedAt||a.id||''));
+  });
+  if(records.length<2)return null;
+  const latest=records[0],previous=records[1],difference=roundMoney(Number(latest.total)-Number(previous.total));
+  return {latest,previous,difference,percentage:Number(previous.total)>0?difference/Number(previous.total)*100:null};
+}
 function transactionCash(t){
   if(t.type==='deposit')return Number(t.amount);
   if(t.type==='cash-withdrawal')return -Number(t.amount);

@@ -2,6 +2,7 @@
   const summary=document.createElement('section');summary.className='accounting-summary panel';
   summary.innerHTML='<h3>Resultado do portfólio</h3><div class="accounting-metrics"><div><span>Realizado nas vendas</span><strong data-realized></strong></div><div><span>Por realizar</span><strong data-unrealized></strong></div><div><span>Capital externo líquido · reconstituído</span><strong data-capital></strong></div></div><p data-accounting-status></p>';
   document.querySelector('#overview-view .summary-grid').after(summary);
+  const dailyReturnElement=document.createElement('div');dailyReturnElement.id='daily-return';dailyReturnElement.className='daily-return';dailyReturnElement.setAttribute('aria-live','polite');dailyReturnElement.textContent='Diário: aguardando 2 registos';document.querySelector('#total-gain').after(dailyReturnElement);
   const controls=document.createElement('section');controls.className='panel cash-controls';
   controls.innerHTML='<div><h3>Dinheiro disponível</h3><p>As vendas internas creditam este saldo. As compras com este saldo não são novos aportes.</p><strong data-cash></strong></div><button class="ghost-btn" data-manage-cash>Entrada / saída de dinheiro</button>';
   document.querySelector('#holdings-view .holdings-tools').after(controls);
@@ -35,6 +36,8 @@
     if(totals.basisUnknown)document.querySelector('#invested-value').textContent='Por apurar';
     document.querySelectorAll('#holdings-body tr,#positions-body tr').forEach(row=>{const p=state.positions.find(p=>p.id===row.dataset.positionId);if(!p?.costBasisUnknown)return;[...row.cells].forEach(cell=>{if(['INVESTIDO','GANHO / PERDA','VARIAÇÃO'].includes(cell.dataset.label)){cell.textContent='Por apurar';cell.classList.remove('positive','negative')}})});
     const gain=document.querySelector('#total-gain');gain.textContent=!totals.resultKnown?'Resultado acumulado por reconciliar':formatted(totals.result)+' · resultado acumulado';gain.classList.toggle('negative',totals.resultKnown&&totals.result<0);
+    const daily=latestDailyReturn(combinedView?[]:state.history);
+    dailyReturnElement.textContent=daily?`Diário: ${formatted(daily.difference)} · ${daily.percentage===null?'—':pct(daily.percentage)}`:'Diário: aguardando 2 registos';dailyReturnElement.classList.toggle('negative',!!daily&&daily.difference<0);dailyReturnElement.classList.toggle('positive',!!daily&&daily.difference>=0);dailyReturnElement.title=daily?`Diferença entre ${dateFmt(daily.previous.date)} e ${dateFmt(daily.latest.date)}`:'São necessários dois registos com valor total.';
     controls.querySelector('[data-cash]').textContent=['EUR','USD'].map(currency=>currency+': '+new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2}).format(Number(availableCash(currency)?.current||0))).join(' · ');
     controls.querySelector('button').disabled=combinedView;
   }

@@ -39,3 +39,10 @@ assert.equal(ctx.saleByUnits({invested:1010},40,480),null);
 assert.equal(ctx.saleByUnits({units:100,invested:1010,costBasisUnknown:true},40,480),null);
 assert.equal(ctx.saleByUnits({units:100,invested:1010},0,480),null);
 console.log('PASS average cost: partial/full/fractional sales, fees, losses and unavailable basis');
+const daily=ctx.latestDailyReturn([
+  {date:'2026-12-10',total:1000,recordedAt:'2026-12-10T18:00:00Z'},
+  {date:'2026-12-11',total:1040,recordedAt:'2026-12-11T18:00:00Z'},
+  {date:'2026-12-11',total:1030,recordedAt:'2026-12-11T12:00:00Z'}
+]);
+assert.equal(daily.difference,10);assert.equal(daily.percentage,10/1030*100);assert.equal(ctx.latestDailyReturn([{date:'2026-12-11',total:1040}]),null);
+console.log('PASS daily return: compares the two latest saved total valuations');
