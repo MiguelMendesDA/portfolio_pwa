@@ -27,3 +27,15 @@ assert.equal(ctx.accountingTotals([{...source,transactions:[{...unknownSale,cost
 assert.equal(ctx.accountingTotals([], [unknownSale]).resultKnown,false);
 assert.equal(ctx.accountingTotals([{...source,transactions:[{...unknownSale,basisUnallocated:false}]}]).resultKnown,false);
 console.log('PASS unknown basis: total gain preserved through sale, fees and reinvestment; incomplete legacy/archive remains unknown');
+
+const partial=ctx.saleByUnits({units:100,invested:1010},40,480,5);
+assert.equal(partial.averageBuy,10.1);assert.equal(partial.averageSell,12);
+assert.equal(partial.costBasisReleased,404);assert.equal(partial.remainingCapital,606);assert.equal(partial.realized,71);
+assert.equal(ctx.saleByUnits({units:60,invested:606},60,500,5).realized,-111);
+assert.equal(ctx.saleByUnits({units:3,invested:100},3,110).remainingCapital,0);
+assert.equal(ctx.saleByUnits({units:2.5,invested:100},0.5,25).costBasisReleased,20);
+assert.equal(ctx.saleByUnits({units:100,invested:1010},101,1200),null);
+assert.equal(ctx.saleByUnits({invested:1010},40,480),null);
+assert.equal(ctx.saleByUnits({units:100,invested:1010,costBasisUnknown:true},40,480),null);
+assert.equal(ctx.saleByUnits({units:100,invested:1010},0,480),null);
+console.log('PASS average cost: partial/full/fractional sales, fees, losses and unavailable basis');

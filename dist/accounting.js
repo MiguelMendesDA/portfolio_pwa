@@ -1,5 +1,12 @@
 // Accounting helpers. Amounts are rounded at the cash boundary, not during return calculations.
 const roundMoney=value=>Math.round((Number(value)+Number.EPSILON)*100)/100;
+// Average acquisition cost includes purchase fees already carried in invested.
+function saleByUnits(position, quantity, amount, fee=0){
+  const held=Number(position?.units), sold=Number(quantity), capital=Number(position?.invested);
+  if(!position||position.costBasisUnknown||position.units==null||position.invested==null||!Number.isFinite(held)||held<=0||!Number.isFinite(sold)||sold<=0||sold>held||!Number.isFinite(capital)||capital<0)return null;
+  const costBasisReleased=sold===held?roundMoney(capital):roundMoney(capital*sold/held);
+  return {costBasisReleased,remainingCapital:roundMoney(capital-costBasisReleased),averageBuy:capital/held,averageSell:Number(amount)/sold,realized:roundMoney(Number(amount)-Number(fee)-costBasisReleased)};
+}
 function transactionRealized(t){
   if(!['sell','withdrawal'].includes(t.type))return 0;
   if(t.costBasisReleased==null)return null;
