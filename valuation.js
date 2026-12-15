@@ -1,4 +1,13 @@
 (() => {
+  function restoreLatest(position,history){
+    const candidates=history.filter(h=>!h.transactionId&&(h.assetId===position.id||(!h.assetId&&h.title?.endsWith(' · '+position.name)))&&/^(Atualizado|Adicionado) · /.test(h.title||'')&&typeof h.value==='number'&&Number.isFinite(h.value)&&h.date>position.date).sort((a,b)=>b.date.localeCompare(a.date));
+    if(!candidates.length)return false;
+    position.current=candidates[0].value;position.date=candidates[0].date;return true;
+  }
+  // Repair values overwritten by older app versions using dated valuation records.
+  let repaired=false;
+  for(const portfolio of state.portfolios)for(const position of portfolio.positions||[])if(restoreLatest(position,portfolio.history||[]))repaired=true;
+  if(repaired)save();
   const dialog=document.createElement('dialog');
   dialog.className='valuation-dialog';
   dialog.setAttribute('aria-labelledby','valuation-title');
@@ -73,8 +82,7 @@
     if(value.value===''||!Number.isFinite(amount)||amount<0||!date.value){error.textContent='Introduz um valor válido e uma data.';error.hidden=false;return}
     state.history=state.history||[];
     // Recover a newer manual valuation even if a previous retroactive entry overwrote the position.
-    const latest=state.history.filter(h=>h.assetId===position.id&&h.detail==='Avaliação manual'&&typeof h.value==='number'&&Number.isFinite(h.value)&&h.date>position.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
-    if(latest){position.current=latest.value;position.date=latest.date}
+    restoreLatest(position,state.history);
     const retroactive=!!position.date&&date.value<position.date;
     if(!retroactive){position.current=amount;position.date=date.value}
     const entry={id:crypto.randomUUID(),assetId:position.id,recordedAt:new Date().toISOString(),title:'Atualizado · '+position.name,detail:'Avaliação manual',value:amount,date:date.value};
@@ -82,5 +90,13 @@
     if(!retroactive)entry.total=state.positions.reduce((sum,x)=>sum+Number(x.current||0),0);
     state.history.unshift(entry);save();dialog.close();render();toast(retroactive?'Avaliação guardada no histórico. O valor atual mantém a data mais recente.':'Valor atualizado');
   });
-  makeButtons();
+  const positionForm=document.querySelector('#position-form'),submitPosition=positionForm.onsubmit;
+  positionForm.onsubmit=function(event){
+    const old=state.positions.find(p=>p.id===document.querySelector('#position-id').value),previous=old?{current:old.current,date:old.date}:null;
+    const editing=document.querySelector('#operation-kind').value==='edit';
+    submitPosition.call(this,event);
+    const saved=old&&state.positions.find(p=>p.id===old.id);
+    if(editing&&saved){if(previous.date>saved.date){saved.current=previous.current;saved.date=previous.date;delete state.history[0]?.total}restoreLatest(saved,state.history);save();render()}
+  };
+  if(repaired)render();else makeButtons();
 })();
