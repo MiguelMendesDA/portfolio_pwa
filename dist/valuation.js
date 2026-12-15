@@ -38,18 +38,18 @@
   const transact=document.createElement('button');transact.type='button';transact.className='ghost-btn';transact.textContent='Reforçar / nova transação';
   dialog.querySelector('.valuation-actions').prepend(transact);
   transact.onclick=()=>{if(combinedView)return;dialog.close();openModal(selectedId);const kind=document.querySelector('#operation-kind');kind.value='buy';kind.dispatchEvent(new Event('change'));document.querySelector('#modal-title').textContent='Nova transação';document.querySelector('#operation-value').focus()};
+  const deletionError=document.createElement('p');deletionError.className='valuation-error';deletionError.setAttribute('role','alert');deletionError.hidden=true;document.querySelector('#position-form .form-actions').before(deletionError);
+  function deletionFailure(message){error.textContent=message;error.hidden=false;deletionError.textContent=message;deletionError.hidden=false;deletionError.scrollIntoView({block:'nearest'});return false}
   function removeAsset(id){
-    if(combinedView){toast('Seleciona primeiro o portfólio do ativo.');return false}
+    if(combinedView)return deletionFailure('Seleciona primeiro o portfólio do ativo.');
     const position=state.positions.find(x=>x.id===id);
-    if(!position)return false;
-    if((position.transactions||[]).some(t=>transactionRealized(t)===null)){toast('Completa primeiro o custo das vendas antigas no histórico.');return false}
-    if(position.accountingCash){toast('Gere este saldo em Ativos → Dinheiro disponível.');return false}
-    if((position.transactions||[]).some(t=>t.accountingVersion)&& (Number(position.current)!==0||Number(position.invested)!==0)){toast('Para preservar a contabilidade, encerra a posição com uma venda antes de eliminar o ativo.');return false}
-    if(!confirm('Eliminar “'+position.name+'” de “'+activePortfolio().name+'”? O ativo e as suas operações serão removidos. O histórico de avaliações anteriores será mantido.'))return false;
+    if(!position)return deletionFailure('Este ativo já não está disponível.');
+    if(position.accountingCash)return deletionFailure('Este é o saldo automático. Gere-o em Ativos → Dinheiro disponível.');
+    if(!confirm('Eliminar “'+position.name+'” de “'+activePortfolio().name+'”? O ativo deixa de contar no valor atual. As operações e avaliações anteriores são mantidas para preservar o histórico e os resultados realizados. Esta ação não regista uma venda nem altera o dinheiro disponível.'))return false;
     const previous=state.positions,previousArchive=activePortfolio().archivedTransactions;
     activePortfolio().archivedTransactions=[...(previousArchive||[]),...(position.transactions||[])];
     state.positions=state.positions.filter(x=>x.id!==id);
-    try{save()}catch(error){state.positions=previous;activePortfolio().positions=previous;activePortfolio().archivedTransactions=previousArchive;toast('Não foi possível guardar a eliminação.');return false}
+    try{save()}catch(error){state.positions=previous;activePortfolio().positions=previous;activePortfolio().archivedTransactions=previousArchive;return deletionFailure('Não foi possível guardar a eliminação. O ativo foi mantido. Tenta novamente.')}
     render();toast('Ativo eliminado');return true;
   }
   const remove=document.createElement('button');remove.type='button';remove.className='ghost-btn danger-btn';remove.textContent='Eliminar ativo';
@@ -58,7 +58,7 @@
   const editRemove=remove.cloneNode(true);
   document.querySelector('#position-form .form-actions').prepend(editRemove);
   const previousOpen=openModal;
-  openModal=function(id){previousOpen(id);editRemove.hidden=!state.positions.some(x=>x.id===id)};
+  openModal=function(id){previousOpen(id);deletionError.hidden=true;editRemove.hidden=!state.positions.some(x=>x.id===id)};
   editRemove.onclick=()=>{if(removeAsset(document.querySelector('#position-id').value))closeModal()};
   function makeButtons(){document.querySelectorAll('#holdings-body tr').forEach(row=>{const edit=row.querySelector('[data-edit]'), name=row.querySelector('.asset div');if(!edit||!name||name.querySelector('.valuation-trigger'))return;const position=state.positions.find(x=>x.id===edit.dataset.edit);if(!position)return;const button=document.createElement('button');button.type='button';button.className='valuation-trigger';button.dataset.valuation=position.id;button.setAttribute('aria-label','Atualizar valor de '+position.name);while(name.firstChild)button.appendChild(name.firstChild);name.appendChild(button)})}
   const oldRender=render;

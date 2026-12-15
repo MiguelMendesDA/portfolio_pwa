@@ -48,3 +48,5 @@ body{font-size:16px}.main-content{max-width:1510px}.sidebar{background:#fff}.bra
 .combination-manager{margin-top:16px}.valuation-dialog fieldset{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.valuation-dialog .combination-member{display:flex;align-items:center;gap:10px;padding:8px 0;overflow-wrap:anywhere}.valuation-dialog .combination-member input{width:20px;height:20px;flex-shrink:0}.combination-manager .portfolio-card strong{font-size:18px}
 
 #operation-cash-balance{margin:0;padding:12px;border-radius:8px;background:#edf4e9;font-size:13px;line-height:1.6}#operation-cash-balance[hidden]{display:none}
+
+#position-form .valuation-error{color:#b43e35;font-size:13px;line-height:1.5;margin:0}#position-form .valuation-error[hidden]{display:none}
