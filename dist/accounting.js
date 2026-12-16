@@ -8,6 +8,7 @@ function saleByUnits(position, quantity, amount, fee=0){
   return {costBasisReleased,remainingCapital:roundMoney(capital-costBasisReleased),averageBuy:capital/held,averageSell:Number(amount)/sold,realized:roundMoney(Number(amount)-Number(fee)-costBasisReleased)};
 }
 function transactionRealized(t){
+  if(t.excludedFromCalculations)return 0;
   if(t.type==='realized-adjustment')return Number(t.amount)||0;
   if(!['sell','withdrawal'].includes(t.type))return 0;
   if(t.costBasisReleased==null)return null;
@@ -23,6 +24,7 @@ function latestDailyReturn(history=[]){
   return {latest,previous,difference,percentage:Number(previous.total)>0?difference/Number(previous.total)*100:null};
 }
 function transactionCash(t){
+  if(t.excludedFromCalculations)return 0;
   if(t.type==='dividend')return t.settlement==='cash'?Number(t.amount):0;
   if(t.type==='deposit')return Number(t.amount);
   if(t.type==='cash-withdrawal')return -Number(t.amount);
@@ -30,6 +32,7 @@ function transactionCash(t){
   return roundMoney(t.type==='buy'?-(Number(t.amount)+(Number(t.cost)||0)):t.type==='sell'?Number(t.amount)-(Number(t.cost)||0):0);
 }
 function transactionExternal(t){
+  if(t.excludedFromCalculations)return 0;
   if(t.type==='dividend')return t.settlement==='cash'?0:-Number(t.amount);
   if(t.type==='deposit')return Number(t.amount);
   if(t.type==='cash-withdrawal')return -Number(t.amount);
@@ -40,7 +43,7 @@ function transactionExternal(t){
   return 0;
 }
 function accountingTotals(positions,archived=[]){
-  const transactions=[...positions.flatMap(p=>p.transactions||[]),...archived];
+  const transactions=[...positions.flatMap(p=>p.transactions||[]),...archived].filter(t=>!t.excludedFromCalculations);
   const missing=transactions.filter(t=>transactionRealized(t)===null).length;
   const realized=roundMoney(transactions.reduce((sum,t)=>sum+(transactionRealized(t)||0),0));
   const unrealized=roundMoney(positions.reduce((sum,p)=>sum+Number(p.current||0)-Number(p.invested||0),0));
