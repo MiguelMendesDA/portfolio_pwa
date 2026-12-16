@@ -103,7 +103,7 @@ function drawPortfolioChart(){
   const change=simple?(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null):combinedView?null:period.change;
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
   label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');
-  const explanation=simple?'Resultado acumulado ÷ capital externo líquido':combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial':''}`;
+  const explanation=simple?(totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial':''}`;
   document.querySelector('.variation-description').textContent=simple?'Retorno simples · sem ponderação temporal':'Rendibilidade estimada · ajustada a movimentos';
   note.textContent=explanation;
   for(const selector of ['#variation-value','#variation-chip']){

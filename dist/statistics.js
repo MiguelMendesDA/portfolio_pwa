@@ -1,6 +1,6 @@
 function portfolioStatistics(portfolios){
   const rows=portfolios.flatMap(portfolio=>(portfolio.positions||[]).map(position=>({portfolio,position})));
-  return [...new Set(rows.map(r=>r.position.currency||'EUR'))].sort().map(currency=>{
+  return [...new Set([...rows.map(r=>r.position.currency||'EUR'),...portfolios.flatMap(p=>(p.archivedTransactions||[]).map(t=>t.currency||'EUR'))])].sort().map(currency=>{
     const selected=rows.filter(r=>(r.position.currency||'EUR')===currency);
     const total=selected.reduce((sum,r)=>sum+Number(r.position.current||0),0);
     const ranked=selected.map(({portfolio,position:p})=>({name:p.name,portfolio:portfolio.name,current:Number(p.current||0),gain:p.costBasisUnknown?null:roundMoney(Number(p.current||0)-Number(p.invested||0)),percent:!p.costBasisUnknown&&Number(p.invested)>0?(Number(p.current)-Number(p.invested))/Number(p.invested)*100:null,weight:total>0?Number(p.current)/total*100:null}));

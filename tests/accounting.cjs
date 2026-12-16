@@ -46,3 +46,12 @@ const daily=ctx.latestDailyReturn([
 ]);
 assert.equal(daily.difference,10);assert.equal(daily.percentage,10/1030*100);assert.equal(ctx.latestDailyReturn([{date:'2026-12-11',total:1040}]),null);
 console.log('PASS daily return: compares the two latest saved total valuations');
+const dividend={type:'dividend',amount:50,date:'2026-06-01',settlement:'external'};
+let income=ctx.accountingTotals([{current:1100,invested:1000}],[dividend,{type:'realized-adjustment',amount:-25}]);
+assert.equal(income.result,125);assert.equal(income.dividends,50);assert.equal(income.realized,-25);assert.equal(income.netCapital,null);
+income=ctx.accountingTotals([{current:1100,invested:1000},{current:50,invested:50}],[{...dividend,settlement:'cash'}]);
+assert.equal(income.result,150);assert.equal(income.netCapital,1000);
+assert.equal(ctx.transactionExternal(dividend),-50);assert.equal(ctx.transactionCash({...dividend,settlement:'cash'}),50);
+const yields=ctx.dividendMetrics([{current:2000,invested:1000}],[dividend,{...dividend,date:'2024-01-01'},{...dividend,date:'2027-01-01'}],new Date('2026-12-16T12:00:00Z'));
+assert.equal(yields.dividends,50);assert.equal(yields.yield,2.5);assert.equal(yields.yieldOnCost,5);
+console.log('PASS historic gains/losses, internal/external dividends, no double count and trailing yields');

@@ -2,6 +2,7 @@
   const summary=document.createElement('section');summary.className='accounting-summary panel';
   summary.innerHTML='<h3>Resultado do portfólio</h3><div class="accounting-metrics"><div><span>Realizado nas vendas</span><strong data-realized></strong></div><div><span>Por realizar</span><strong data-unrealized></strong></div><div><span>Capital externo líquido · reconstituído</span><strong data-capital></strong></div></div><p data-accounting-status></p>';
   document.querySelector('#overview-view .summary-grid').after(summary);
+  const dividendCell=document.createElement('div');dividendCell.innerHTML='<span>Dividendos líquidos acumulados</span><strong data-dividends></strong>';summary.querySelector('.accounting-metrics').appendChild(dividendCell);
   const dailyReturnElement=document.createElement('div');dailyReturnElement.id='daily-return';dailyReturnElement.className='daily-return';dailyReturnElement.setAttribute('aria-live','polite');dailyReturnElement.textContent='Diário: aguardando 2 registos';document.querySelector('#total-gain').after(dailyReturnElement);
   const controls=document.createElement('section');controls.className='panel cash-controls';
   controls.innerHTML='<div><h3>Dinheiro disponível</h3><p>As vendas internas creditam este saldo. As compras com este saldo não são novos aportes.</p><strong data-cash></strong></div><button class="ghost-btn" data-manage-cash>Entrada / saída de dinheiro</button>';
@@ -32,7 +33,9 @@
     summary.querySelector('[data-realized]').textContent=totals.missing?'Por reconciliar':formatted(totals.realized);
     summary.querySelector('[data-unrealized]').textContent=totals.basisUnknown?'Por apurar':formatted(totals.unrealized);
     summary.querySelector('[data-capital]').textContent=totals.netCapital===null?'—':money(totals.netCapital);
+    summary.querySelector('[data-dividends]').textContent=formatted(totals.dividends);
     summary.querySelector('[data-accounting-status]').textContent=totals.missing?`${totals.missing} vendas/levantamentos sem custo de aquisição. Em Histórico → Editar registo, indica o custo da parte vendida. A divisão entre realizado e por realizar fica por apurar; o resultado conjunto é mostrado quando o capital total está identificado.`:'Resultado acumulado = realizado + por realizar. O reinvestimento preserva o resultado da venda.';
+    summary.querySelector('[data-accounting-status]').textContent+=' Os dividendos líquidos integram o resultado acumulado.'+(totals.historicalResultOnly?' As vendas antigas têm apenas o resultado registado: o retorno percentual desde o início fica por apurar por faltar o capital dessas operações.':'');
     if(totals.basisUnknown)document.querySelector('#invested-value').textContent='Por apurar';
     document.querySelectorAll('#holdings-body tr,#positions-body tr').forEach(row=>{const p=state.positions.find(p=>p.id===row.dataset.positionId);if(!p?.costBasisUnknown)return;[...row.cells].forEach(cell=>{if(['INVESTIDO','GANHO / PERDA','VARIAÇÃO'].includes(cell.dataset.label)){cell.textContent='Por apurar';cell.classList.remove('positive','negative')}})});
     const gain=document.querySelector('#total-gain');gain.textContent=!totals.resultKnown?'Resultado acumulado por reconciliar':formatted(totals.result)+' · resultado acumulado';gain.classList.toggle('negative',totals.resultKnown&&totals.result<0);

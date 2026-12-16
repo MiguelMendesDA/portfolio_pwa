@@ -8,6 +8,7 @@ function saleByUnits(position, quantity, amount, fee=0){
   return {costBasisReleased,remainingCapital:roundMoney(capital-costBasisReleased),averageBuy:capital/held,averageSell:Number(amount)/sold,realized:roundMoney(Number(amount)-Number(fee)-costBasisReleased)};
 }
 function transactionRealized(t){
+  if(t.type==='realized-adjustment')return Number(t.amount)||0;
   if(!['sell','withdrawal'].includes(t.type))return 0;
   if(t.costBasisReleased==null)return null;
   return roundMoney(Number(t.amount)-(t.type==='sell'?(Number(t.cost)||0):0)-Number(t.costBasisReleased));
@@ -22,12 +23,14 @@ function latestDailyReturn(history=[]){
   return {latest,previous,difference,percentage:Number(previous.total)>0?difference/Number(previous.total)*100:null};
 }
 function transactionCash(t){
+  if(t.type==='dividend')return t.settlement==='cash'?Number(t.amount):0;
   if(t.type==='deposit')return Number(t.amount);
   if(t.type==='cash-withdrawal')return -Number(t.amount);
   if(t.settlement!=='cash')return 0;
   return roundMoney(t.type==='buy'?-(Number(t.amount)+(Number(t.cost)||0)):t.type==='sell'?Number(t.amount)-(Number(t.cost)||0):0);
 }
 function transactionExternal(t){
+  if(t.type==='dividend')return t.settlement==='cash'?0:-Number(t.amount);
   if(t.type==='deposit')return Number(t.amount);
   if(t.type==='cash-withdrawal')return -Number(t.amount);
   if(t.settlement==='cash')return 0;
@@ -46,7 +49,16 @@ function accountingTotals(positions,archived=[]){
   const resultKnown=unresolved.every(t=>t.basisUnallocated===true)&&!archived.some(t=>t.basisUnallocated);
   const unallocated=unresolved.filter(t=>t.basisUnallocated).reduce((sum,t)=>sum+Number(t.amount)-(t.type==='sell'?Number(t.cost)||0:0),0);
   const basisUnknown=positions.some(p=>p.costBasisUnknown===true);
-  return {realized,unrealized,basisUnknown,missing,resultKnown,result:roundMoney(realized+unrealized+unallocated),netCapital:!resultKnown?null:roundMoney(invested-realized-unallocated)};
+  const dividends=roundMoney(transactions.filter(t=>t.type==='dividend').reduce((sum,t)=>sum+Number(t.amount||0),0));
+  const retainedDividends=transactions.filter(t=>t.type==='dividend'&&t.settlement==='cash').reduce((sum,t)=>sum+Number(t.amount||0),0);
+  const historicalResultOnly=transactions.some(t=>t.type==='realized-adjustment');
+  return {realized,unrealized,basisUnknown,missing,resultKnown,dividends,historicalResultOnly,result:roundMoney(realized+unrealized+unallocated+dividends),netCapital:!resultKnown||historicalResultOnly?null:roundMoney(invested-realized-unallocated-retainedDividends)};
+}
+function dividendMetrics(positions,records,now=new Date()){
+  const today=now.toISOString().slice(0,10),start=new Date(now);start.setUTCFullYear(start.getUTCFullYear()-1);
+  const dividends=roundMoney(records.filter(t=>t.type==='dividend'&&t.date>start.toISOString().slice(0,10)&&t.date<=today).reduce((sum,t)=>sum+Number(t.amount||0),0));
+  const current=positions.reduce((sum,p)=>sum+Number(p.current||0),0),cost=positions.reduce((sum,p)=>sum+Number(p.invested||0),0);
+  return {dividends,yield:current>0?dividends/current*100:null,yieldOnCost:cost>0&&!positions.some(p=>p.costBasisUnknown)?dividends/cost*100:null};
 }
 function availableCash(currency='EUR'){
   return state.positions.find(p=>p.accountingCash===true&&p.currency===currency);

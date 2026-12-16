@@ -31,7 +31,7 @@
     const invested=state.positions.reduce((s,x)=>s+Number(x.invested||0),0), current=state.positions.reduce((s,x)=>s+Number(x.current||0),0);
     ['#total-gain'].forEach(sel=>document.querySelector(sel).classList.toggle('negative',current<invested));
     drawPortfolioChart();
-    const included=combinedView?combinedPortfolios():[activePortfolio()],heatmapPositions=combinedView?included.flatMap(p=>p.positions||[]):state.positions;
+    const included=combinedView?combinedPortfolios():[activePortfolio()],heatmapPositions=[...(combinedView?included.flatMap(p=>p.positions||[]):state.positions),{current:0,transactions:included.flatMap(p=>p.archivedTransactions||[])}];
     const heatmapHistory=datedPortfolioHistory(included);
     const years=[...new Set([...heatmapHistory.map(entry=>Number(entry.date.slice(0,4))),...heatmapPositions.map(p=>Number(String(p.date||'').slice(0,4))).filter(Number.isFinite),new Date().getFullYear()])].filter(Number.isFinite).sort((a,b)=>b-a);if(!years.includes(heatmapYear))heatmapYear=years[0]||new Date().getFullYear();heatmapYearSelect.innerHTML=years.map(year=>`<option value="${year}">${year}</option>`).join('');heatmapYearSelect.value=String(heatmapYear);
     const heatmapGrid=heatmap.querySelector('.monthly-heatmap'),periodDate=heatmapYear===new Date().getFullYear()?new Date():new Date(heatmapYear,11,31,12),heatmapData=monthlyReturns(heatmapPositions,heatmapHistory,periodDate);heatmap.hidden=false;
