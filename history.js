@@ -4,7 +4,7 @@ function portfolioHistoryEntries(positions, history) {
   const titles = {buy:'Compra',sell:'Venda',withdrawal:'Levantamento'};
   for (const asset of positions) {
     for (const transaction of asset.transactions || []) {
-      if(transaction.hiddenFromHistory)continue;
+      if(transaction.hiddenFromHistory||transaction.excludedFromCalculations)continue;
       const title = `${titles[transaction.type] || 'Operação'} · ${asset.name}`;
       const activity = history.find(h => !used.has(h) && (
         transaction.id && h.transactionId === transaction.id ||
@@ -56,22 +56,25 @@ let showAssetHistory;
     const value = filter.value;
     filter.innerHTML = '<option value="">Todos os ativos</option>'+state.positions.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
     filter.value = state.positions.some(p=>p.id===value) ? value : '';
-    entries = portfolioHistoryEntries(state.positions,state.history || []).filter(e=>!filter.value || e.asset?.id===filter.value);
+    entries = portfolioHistoryEntries(state.positions,state.history || []);
+    for(const t of activePortfolio().archivedTransactions||[]){if(t.excludedFromCalculations||t.hiddenFromHistory||t.manualIncome)continue;entries.push({transaction:t,archived:true,date:t.date,title:'Operação arquivada · '+({buy:'Compra',sell:'Venda',withdrawal:'Levantamento'}[t.type]||t.type),detail:money(t.amount)})}
+    entries=entries.filter(e=>!filter.value||e.asset?.id===filter.value).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
     toolbar.querySelector('p').textContent = `${entries.length} registos · Mais recentes primeiro`;
     document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date"><small>${e.transaction?'Data da operação':'Data do registo'}</small><strong>${esc(e.date ? dateFmt(e.date) : 'Sem data')}</strong></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(e.detail)}</p>${e.transaction?.note?`<p>${esc(e.transaction.note)}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button> <button type="button" class="text-btn danger-btn" data-history-delete="${i}">Eliminar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
   }
   function removeEntry(entry) {
     if(combinedView || !entry)return;
     const {asset,transaction,activity}=entry;
-    if(transaction && (!state.positions.includes(asset) || !asset.transactions?.includes(transaction)))return;
+    if(transaction&&!entry.archived && (!state.positions.includes(asset) || !asset.transactions?.includes(transaction)))return;
     if(!transaction && !(state.history || []).includes(activity))return;
-    if(!confirm(`Eliminar “${entry.title}” de ${entry.date ? dateFmt(entry.date) : 'data desconhecida'}?\n\nO registo deixa de aparecer no histórico. As operações contabilizadas continuam a contar para o saldo e o resultado. O capital investido, as UP e o valor atual do ativo mantêm-se. Esta ação não pode ser desfeita.`))return;
+    if(!confirm(`Eliminar “${entry.title}” de ${entry.date ? dateFmt(entry.date) : 'data desconhecida'}?\n\nA operação deixa de contar no histórico e no retorno. Os valores atuais, as UP e o saldo disponível mantêm-se; podem ser corrigidos no menu Ativos.`))return;
     const previousHistory=state.history, previousTransactions=asset?.transactions;
-    if(transaction&&(transaction.accountingVersion||transaction.costBasisReleased!=null))transaction.hiddenFromHistory=true;else if(transaction)asset.transactions=asset.transactions.filter(t=>t!==transaction);
-    state.history=(state.history || []).filter(h=>h!==activity && !(transaction?.id && h.transactionId===transaction.id && h.assetId===asset.id));
+    const previousHidden=transaction?.hiddenFromHistory,previousExcluded=transaction?.excludedFromCalculations;
+    if(transaction){transaction.hiddenFromHistory=true;transaction.excludedFromCalculations=true}
+    state.history=(state.history || []).filter(h=>h!==activity && !(transaction?.id && h.transactionId===transaction.id));
     try {save()} catch {
       state.history=previousHistory;
-      if(transaction){asset.transactions=previousTransactions;if(transaction.accountingVersion||transaction.costBasisReleased!=null)delete transaction.hiddenFromHistory;}
+      if(transaction){if(asset)asset.transactions=previousTransactions;transaction.hiddenFromHistory=previousHidden;transaction.excludedFromCalculations=previousExcluded;}
       activePortfolio().history=previousHistory;
       toast('Não foi possível guardar a eliminação. Tenta novamente.');return;
     }
@@ -87,6 +90,7 @@ let showAssetHistory;
     const button = event.target.closest('[data-history-edit]');
     if (!button || combinedView) return;
     selected = entries[Number(button.dataset.historyEdit)];
+    if(selected?.archived){toast('Operação de um ativo eliminado. Podes eliminar este registo ou registar o resultado correto em Ativos.');return}
     const {transaction:t,activity:h,asset} = selected;
     dialog.querySelector('.history-edit-name').textContent = selected.title;
     dialog.querySelector('#history-date-label').textContent = t ? 'Data da operação' : 'Data do registo';

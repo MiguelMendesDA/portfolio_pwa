@@ -6,7 +6,7 @@ function portfolioStatistics(portfolios){
     const ranked=selected.map(({portfolio,position:p})=>({name:p.name,portfolio:portfolio.name,current:Number(p.current||0),gain:p.costBasisUnknown?null:roundMoney(Number(p.current||0)-Number(p.invested||0)),percent:!p.costBasisUnknown&&Number(p.invested)>0?(Number(p.current)-Number(p.invested))/Number(p.invested)*100:null,weight:total>0?Number(p.current)/total*100:null}));
     const largest=ranked.slice().sort((a,b)=>b.current-a.current);
     const performance=ranked.filter(r=>r.gain!==null).sort((a,b)=>b.gain-a.gain);
-    const totals=accountingTotals(selected.map(r=>r.position),portfolios.flatMap(p=>p.archivedTransactions||[]).filter(t=>(t.currency||'EUR')===currency));
+    const totals=accountingTotals(selected.map(r=>r.position),portfolios.flatMap(p=>p.archivedTransactions||[]).filter(t=>(t.currency||'EUR')===currency),confirmedPortfolioCapital(portfolios,currency));
     return {currency,total,ranked,largest,performance,totals,topFive:total>0?largest.slice(0,5).reduce((sum,r)=>sum+r.current,0)/total*100:null,positive:ranked.filter(r=>r.gain>0).length,negative:ranked.filter(r=>r.gain<0).length,neutral:ranked.filter(r=>r.gain===0).length,unknown:ranked.filter(r=>r.gain===null).length};
   });
 }

@@ -19,6 +19,7 @@ function datedPortfolioHistory(portfolios){
       if(!observation)return [];
       let value=observation[1];
       for(const t of p.transactions||[]){
+        if(t.excludedFromCalculations)continue;
         if(t.date<=observation[0]||t.date>date)continue;
         if(t.type==='buy')value+=Number(t.amount);
         else if(t.type==='sell')value-=Number(t.amount);
@@ -98,7 +99,7 @@ function drawPortfolioChart(){
   const selected=combinedView?combinedPortfolios():[activePortfolio()];
   const history=datedPortfolioHistory(selected);
   const period=portfolioPeriod([...state.positions,{current:0,transactions:selected.flatMap(p=>p.archivedTransactions||[])}],history,chartRange);
-  const totals=accountingTotals(state.positions,selected.flatMap(p=>p.archivedTransactions||[]));
+  const totals=accountingTotals(state.positions,selected.flatMap(p=>p.archivedTransactions||[]),confirmedPortfolioCapital(selected));
   const simple=chartRange==='all';
   const change=simple?(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null):combinedView?null:period.change;
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');

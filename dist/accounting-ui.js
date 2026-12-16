@@ -28,14 +28,16 @@
   document.querySelector('#holdings-body').addEventListener('click',event=>{const b=event.target.closest('[data-valuation]');if(b&&state.positions.find(p=>p.id===b.dataset.valuation)?.accountingCash){event.preventDefault();event.stopImmediatePropagation();openCash()}},true);
   function update(){
     const portfolios=combinedView?combinedPortfolios():[activePortfolio()];
-    const archive=portfolios.flatMap(p=>p.archivedTransactions||[]),totals=accountingTotals(state.positions,archive);
+    const archive=portfolios.flatMap(p=>p.archivedTransactions||[]),totals=accountingTotals(state.positions,archive,confirmedPortfolioCapital(portfolios));
     const formatted=value=>(value>=0?'+ ':'')+money(value);
     summary.querySelector('[data-realized]').textContent=totals.missing?'Por reconciliar':formatted(totals.realized);
     summary.querySelector('[data-unrealized]').textContent=totals.basisUnknown?'Por apurar':formatted(totals.unrealized);
     summary.querySelector('[data-capital]').textContent=totals.netCapital===null?'—':money(totals.netCapital);
     summary.querySelector('[data-dividends]').textContent=formatted(totals.dividends);
+    summary.querySelector('[data-capital]').previousElementSibling.textContent=totals.confirmedCapital?'Capital externo líquido · confirmado':'Capital externo líquido · reconstituído';
     summary.querySelector('[data-accounting-status]').textContent=totals.missing?`${totals.missing} vendas/levantamentos sem custo de aquisição. Em Histórico → Editar registo, indica o custo da parte vendida. A divisão entre realizado e por realizar fica por apurar; o resultado conjunto é mostrado quando o capital total está identificado.`:'Resultado acumulado = realizado + por realizar. O reinvestimento preserva o resultado da venda.';
     summary.querySelector('[data-accounting-status]').textContent+=' Os dividendos líquidos integram o resultado acumulado.'+(totals.historicalResultOnly?' As vendas antigas têm apenas o resultado registado: o retorno percentual desde o início fica por apurar por faltar o capital dessas operações.':'');
+    if(totals.confirmedCapital)summary.querySelector('[data-accounting-status]').textContent='Resultado acumulado = valor atual − capital externo líquido confirmado + dividendos recebidos fora do portfólio. As transferências entre ativos não são novas entradas de capital. A divisão entre realizado e por realizar depende dos custos registados.';
     if(totals.basisUnknown)document.querySelector('#invested-value').textContent='Por apurar';
     document.querySelectorAll('#holdings-body tr,#positions-body tr').forEach(row=>{const p=state.positions.find(p=>p.id===row.dataset.positionId);if(!p?.costBasisUnknown)return;[...row.cells].forEach(cell=>{if(['INVESTIDO','GANHO / PERDA','VARIAÇÃO'].includes(cell.dataset.label)){cell.textContent='Por apurar';cell.classList.remove('positive','negative')}})});
     const gain=document.querySelector('#total-gain');gain.textContent=!totals.resultKnown?'Resultado acumulado por reconciliar':formatted(totals.result)+' · resultado acumulado';gain.classList.toggle('negative',totals.resultKnown&&totals.result<0);

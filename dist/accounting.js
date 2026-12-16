@@ -42,20 +42,28 @@ function transactionExternal(t){
   if(t.type==='withdrawal')return -Number(t.amount);
   return 0;
 }
-function accountingTotals(positions,archived=[]){
+function accountingTotals(positions,archived=[],confirmedCapital){
   const transactions=[...positions.flatMap(p=>p.transactions||[]),...archived].filter(t=>!t.excludedFromCalculations);
   const missing=transactions.filter(t=>transactionRealized(t)===null).length;
   const realized=roundMoney(transactions.reduce((sum,t)=>sum+(transactionRealized(t)||0),0));
   const unrealized=roundMoney(positions.reduce((sum,p)=>sum+Number(p.current||0)-Number(p.invested||0),0));
   const invested=roundMoney(positions.reduce((sum,p)=>sum+Number(p.invested||0),0));
   const unresolved=transactions.filter(t=>transactionRealized(t)===null);
-  const resultKnown=unresolved.every(t=>t.basisUnallocated===true)&&!archived.some(t=>t.basisUnallocated);
+  const resultKnown=unresolved.every(t=>t.basisUnallocated===true)&&!archived.some(t=>!t.excludedFromCalculations&&t.basisUnallocated);
   const unallocated=unresolved.filter(t=>t.basisUnallocated).reduce((sum,t)=>sum+Number(t.amount)-(t.type==='sell'?Number(t.cost)||0:0),0);
   const basisUnknown=positions.some(p=>p.costBasisUnknown===true);
   const dividends=roundMoney(transactions.filter(t=>t.type==='dividend').reduce((sum,t)=>sum+Number(t.amount||0),0));
   const retainedDividends=transactions.filter(t=>t.type==='dividend'&&t.settlement==='cash').reduce((sum,t)=>sum+Number(t.amount||0),0);
   const historicalResultOnly=transactions.some(t=>t.type==='realized-adjustment');
+  if(Number.isFinite(confirmedCapital)){
+    const externalIncome=transactions.filter(t=>t.type==='dividend'&&t.settlement!=='cash').reduce((sum,t)=>sum+Number(t.amount),0);
+    return {realized,unrealized,basisUnknown,missing,resultKnown:true,dividends,historicalResultOnly:false,result:roundMoney(positions.reduce((sum,p)=>sum+Number(p.current||0),0)-confirmedCapital+externalIncome),netCapital:confirmedCapital,confirmedCapital:true};
+  }
   return {realized,unrealized,basisUnknown,missing,resultKnown,dividends,historicalResultOnly,result:roundMoney(realized+unrealized+unallocated+dividends),netCapital:!resultKnown||historicalResultOnly?null:roundMoney(invested-realized-unallocated-retainedDividends)};
+}
+function confirmedPortfolioCapital(portfolios,currency){
+  if(!portfolios.length||!portfolios.every(p=>Number.isFinite(p.confirmedNetCapital)&&(!currency||currency===(p.confirmedCapitalCurrency||'EUR'))))return undefined;
+  return roundMoney(portfolios.reduce((sum,p)=>sum+p.confirmedNetCapital+[...(p.positions||[]).flatMap(a=>a.transactions||[]),...(p.archivedTransactions||[])].filter(t=>t.date>p.confirmedCapitalDate&&!['dividend','realized-adjustment'].includes(t.type)).reduce((n,t)=>n+transactionExternal(t),0),0));
 }
 function dividendMetrics(positions,records,now=new Date()){
   const today=now.toISOString().slice(0,10),start=new Date(now);start.setUTCFullYear(start.getUTCFullYear()-1);
