@@ -9,12 +9,21 @@
   const toolbar=document.createElement('div');toolbar.className='asset-toolbar';toolbar.innerHTML='<label>Pesquisar ativos<input type="search" placeholder="Nome, setor ou símbolo" aria-label="Pesquisar ativos"></label><label>Ordenar<select aria-label="Ordenar ativos"><option value="name">Nome A–Z</option><option value="value">Maior valor atual</option><option value="gain">Maior ganho</option></select></label>';
   document.querySelector('.filter-row').before(toolbar);
   const search=toolbar.querySelector('input'),sort=toolbar.querySelector('select');
+  const pickerLabel=document.createElement('label');pickerLabel.textContent='Selecionar ativo';
+  const picker=document.createElement('select');picker.setAttribute('aria-label','Selecionar ativo');pickerLabel.appendChild(picker);search.closest('label').after(pickerLabel);toolbar.classList.add('asset-search-options');
+  let selectedAsset='',pickerScope='';
+  picker.onchange=()=>{selectedAsset=picker.value;search.value='';updateDashboard()};
   const results=document.createElement('p');results.className='asset-results';results.setAttribute('role','status');toolbar.after(results);
   const normalise=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  search.oninput=()=>updateDashboard();sort.onchange=()=>updateDashboard();
+  search.oninput=()=>{selectedAsset='';updateDashboard()};sort.onchange=()=>updateDashboard();
   const filters=[...document.querySelectorAll('.filter-row .filter')];
   const original=render;
   function updateDashboard(){
+    const scope=combinedView?'combined:'+activeCombination()?.id:state.activePortfolioId;
+    if(scope!==pickerScope){selectedAsset='';pickerScope=scope}
+    const choices=state.positions.filter(p=>filter==='all'||p.type===filter).slice().sort((a,b)=>a.name.localeCompare(b.name,'pt'));
+    if(!choices.some(p=>p.id===selectedAsset))selectedAsset='';
+    picker.replaceChildren(new Option('Todos os ativos',''),...choices.map(p=>new Option(p.name,p.id)));picker.value=selectedAsset;picker.disabled=!choices.length;
     document.querySelector('#count-cash').textContent=state.positions.filter(x=>x.type==='cash').length;
     document.querySelector('#count-apartment').textContent=state.positions.filter(x=>x.type==='apartment').length;
     const dates=state.positions.map(x=>x.date).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')).sort();
@@ -30,7 +39,7 @@
     const body=document.querySelector('#holdings-body');let visible=0;
     const rows=[...body.querySelectorAll('tr')].map(row=>({row,pos:state.positions.find(x=>x.id===row.querySelector('[data-edit]')?.dataset.edit)}));
     rows.sort((a,b)=>{if(!a.pos||!b.pos)return 0;if(sort.value==='value')return Number(b.pos.current)-Number(a.pos.current);if(sort.value==='gain')return (b.pos.current-b.pos.invested)-(a.pos.current-a.pos.invested);return a.pos.name.localeCompare(b.pos.name,'pt')});
-    rows.forEach(({row,pos})=>{row.hidden=!!pos&&((filter!=='all'&&pos.type!==filter)||!normalise([pos.name,pos.ticker,pos.sector].join(' ')).includes(normalise(search.value)));if(pos&&!row.hidden)visible++;body.appendChild(row)});
+    rows.forEach(({row,pos})=>{row.hidden=!!pos&&((filter!=='all'&&pos.type!==filter)||(selectedAsset&&pos.id!==selectedAsset)||!normalise([pos.name,pos.ticker,pos.sector].join(' ')).includes(normalise(search.value)));if(pos&&!row.hidden)visible++;body.appendChild(row)});
     results.textContent=state.positions.length?(visible?visible+' de '+state.positions.length+' ativos':'Nenhum ativo corresponde à pesquisa ou ao filtro.'): 'Este portfólio ainda não tem ativos. Usa “Adicionar posição” para começar.';
   }
   render=function(){original();updateDashboard()};
