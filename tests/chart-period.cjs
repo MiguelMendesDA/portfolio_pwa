@@ -15,6 +15,15 @@ console.log('PASS: range baselines, positive/negative/zero, missing and partial 
 const heatmap=context.monthlyReturns([{current:1100,date:'2026-03-31',transactions:[]}],[{date:'2025-12-31',total:1000},{date:'2026-01-31',total:1050},{date:'2026-02-28',total:1000},{date:'2026-03-31',total:1100}],new Date('2026-03-31T12:00:00'));
 assert.equal(heatmap[0].value,5);assert.equal(heatmap[1].value,-(50/1050)*100);assert.equal(heatmap[2].value,10);assert.equal(heatmap[3].value,null);
 console.log('PASS: monthly heatmap returns and empty months');
+const reconstructed=context.datedPortfolioHistory([
+  {positions:[{id:'a',current:120,date:'2026-12-14'}],history:[{assetId:'a',title:'Atualizado · A',value:100,date:'2026-12-11',total:99999},{assetId:'a',transactionId:'buy',title:'Compra · A',value:100,date:'2025-01-01',total:88888}]},
+  {positions:[{id:'b',current:220,date:'2026-12-13'}],history:[{assetId:'b',title:'Atualizado · B',value:200,date:'2026-12-11'}]}
+]);
+assert.equal(reconstructed.find(h=>h.date==='2026-12-14').total,340);
+assert.equal(reconstructed.find(h=>h.date==='2026-12-13').total,320);
+assert.equal(reconstructed.find(h=>h.date==='2026-12-11').total,300);
+assert.equal(reconstructed.some(h=>h.date==='2025-01-01'),false);
+console.log('PASS reconstruction: ignores contaminated totals and carries each combined portfolio valuation');
 const base=[{date:'2026-12-04',total:1000}];
 const result=(current,transactions)=>context.portfolioPeriod([{date:'2026-12-11',current,transactions}],base,'week',now);
 assert.equal(result(2000,[{type:'buy',amount:1000,date:'2026-12-07'}]).change,0);
