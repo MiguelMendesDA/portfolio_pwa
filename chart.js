@@ -53,7 +53,7 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   const baseline=range==='all'?all[0]:all.filter(p=>p.date<=cutoff).at(-1)||all.find(p=>p.date>=cutoff);
   const points=baseline?all.filter(p=>p.date>=baseline.date):[];
   const end=points.at(-1),partial=range!=='all'&&baseline?.date>cutoff;
-  const sufficient=points.length>=2&&end.date>=cutoff&&(range==='all'||baseline.date<=cutoff);
+  const sufficient=points.length>=2&&end.date>=cutoff;
   // Modified Dietz: remove recorded cash flows and weight their time invested.
   // Daily snapshots represent end-of-day values; flows on the baseline day are already included.
   const transactions=positions.flatMap(p=>p.transactions||[]);
@@ -104,8 +104,8 @@ function drawPortfolioChart(){
   const change=simple?(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null):combinedView?null:period.change;
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
   label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');
-  const explanation=simple?(totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial':''}`;
-  document.querySelector('.variation-description').textContent=simple?'Retorno simples · sem ponderação temporal':'Rendibilidade estimada · ajustada a movimentos';
+  const explanation=simple?(totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial: retorno apenas neste intervalo':''}`;
+  document.querySelector('.variation-description').textContent=simple?'Retorno simples · sem ponderação temporal':period.partial&&period.change!==null?'Histórico parcial · retorno do intervalo disponível':'Rendibilidade estimada · ajustada a movimentos';
   note.textContent=explanation;
   for(const selector of ['#variation-value','#variation-chip']){
     const element=document.querySelector(selector);element.textContent=change===null?'—':pct(change);
