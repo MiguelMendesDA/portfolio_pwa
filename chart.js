@@ -53,7 +53,7 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   const baseline=range==='all'?all[0]:all.filter(p=>p.date<=cutoff).at(-1)||all.find(p=>p.date>=cutoff);
   const points=baseline?all.filter(p=>p.date>=baseline.date):[];
   const end=points.at(-1),partial=range!=='all'&&baseline?.date>cutoff;
-  const sufficient=points.length>=2&&end.date>=cutoff;
+  const sufficient=points.length>=2&&end.date>=cutoff&&(range==='all'||baseline.date<=cutoff);
   // Modified Dietz: remove recorded cash flows and weight their time invested.
   // Daily snapshots represent end-of-day values; flows on the baseline day are already included.
   const transactions=positions.flatMap(p=>p.transactions||[]);
