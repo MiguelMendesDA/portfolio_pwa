@@ -112,6 +112,23 @@ function monthlyReturns(positions,history,now=new Date()){
   }
   return result;
 }
+function dailyReturns(positions,history,year,month){
+  const validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||''),records=[];
+  for(const entry of history||[])if(validDate(entry.date)&&Number.isFinite(Number(entry.total))&&Number(entry.total)>=0)records.push({date:entry.date,value:Number(entry.total)});
+  const currentDate=positions.map(p=>p.date).filter(validDate).sort().at(-1),current=positions.reduce((sum,p)=>sum+Number(p.current||0),0);
+  if(currentDate)records.push({date:currentDate,value:current});
+  records.sort((a,b)=>a.date.localeCompare(b.date));
+  const start=`${year}-${String(month+1).padStart(2,'0')}-01`,end=`${year}-${String(month+1).padStart(2,'0')}-${String(new Date(year,month+1,0).getDate()).padStart(2,'0')}`,transactions=positions.flatMap(p=>p.transactions||[]),result=[];
+  const time=date=>new Date(date+'T12:00:00Z').getTime();
+  for(const finish of records.filter(r=>r.date>=start&&r.date<=end)){
+    const previous=records.filter(r=>r.date<finish.date).at(-1);if(!previous||finish.date===previous.date)continue;
+    const duration=time(finish.date)-time(previous.date);let net=0,weighted=0;
+    for(const t of transactions){if(!validDate(t.date)||t.date<=previous.date||t.date>finish.date)continue;const amount=Number(t.amount),cost=Number(t.cost)||0;if(!Number.isFinite(amount)||amount<0)continue;const flow=typeof transactionExternal==='function'?transactionExternal(t):0;net+=flow;weighted+=flow*(time(finish.date)-time(t.date))/duration}
+    const denominator=previous.value+weighted,value=denominator>0?(finish.value-previous.value-net)/denominator*100:null;
+    result.push({date:finish.date,value});
+  }
+  return result;
+}
 const chartOriginalRender=render;
 render=function(){chartOriginalRender();drawPortfolioChart()};
 function drawPortfolioChart(){
