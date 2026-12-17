@@ -53,7 +53,9 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   const baseline=range==='all'?all[0]:all.filter(p=>p.date<=cutoff).at(-1)||all.find(p=>p.date>=cutoff);
   const points=baseline?all.filter(p=>p.date>=baseline.date):[];
   const end=points.at(-1),partial=range!=='all'&&baseline?.date>cutoff;
-  const sufficient=points.length>=2&&end.date>=cutoff;
+  // An observation after the requested start only describes the shorter
+  // available interval. It cannot establish the return for the chosen range.
+  const sufficient=!partial&&points.length>=2&&end.date>=cutoff;
   // Modified Dietz: remove recorded cash flows and weight their time invested.
   // Daily snapshots represent end-of-day values; flows on the baseline day are already included.
   const transactions=positions.flatMap(p=>p.transactions||[]);
@@ -70,7 +72,8 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   }
   const denominator=sufficient?baseline.value+weightedFlows:0;
   const change=sufficient&&denominator>0?(end.value-baseline.value-netFlows)/denominator*100:null;
-  return {points,baseline,end,partial,change,netFlows,cutoff,reason:!sufficient?'Histórico insuficiente':denominator<=0?'Capital de referência insuficiente':''};
+  const reason=partial?`Histórico completo apenas desde ${baseline.date}; faltam avaliações para este período`:!sufficient?'Histórico insuficiente':denominator<=0?'Capital de referência insuficiente':'';
+  return {points,baseline,end,partial,change,netFlows,cutoff,reason};
 }
 function monthlyReturns(positions,history,now=new Date()){
   const year=now.getFullYear(),today=chartDate(now),validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date<=today,records=[];
@@ -105,7 +108,7 @@ function drawPortfolioChart(){
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
   label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');
   const explanation=simple?(totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial: retorno apenas neste intervalo':''}`;
-  document.querySelector('.variation-description').textContent=simple?'Retorno simples · sem ponderação temporal':period.partial&&period.change!==null?'Histórico parcial · retorno do intervalo disponível':'Rendibilidade estimada · ajustada a movimentos';
+  document.querySelector('.variation-description').textContent=simple?'Retorno simples · sem ponderação temporal':period.partial?'Faltam avaliações no início do período':'Rendibilidade estimada · ajustada a movimentos';
   note.textContent=explanation;
   for(const selector of ['#variation-value','#variation-chip']){
     const element=document.querySelector(selector);element.textContent=change===null?'—':pct(change);
