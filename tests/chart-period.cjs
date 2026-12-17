@@ -29,6 +29,16 @@ assert.equal(reconstructed.find(h=>h.date==='2026-12-13').total,320);
 assert.equal(reconstructed.find(h=>h.date==='2026-12-11').total,300);
 assert.equal(reconstructed.some(h=>h.date==='2025-01-01'),false);
 console.log('PASS reconstruction: ignores contaminated totals and carries each combined portfolio valuation');
+const imported=context.datedPortfolioHistory([{name:'Ações',positions:[{id:'a',current:120,date:'2026-12-14'}],history:[
+  {date:'2025-10-02',title:'Valorização global · Ações',total:100},
+  {date:'2026-12-11',title:'Valorização global · Ações',total:110},
+  {date:'2026-12-14',assetId:'a',title:'Atualizado · A',value:120,total:99999},
+  {date:'2025-09-01',assetId:'a',transactionId:'buy',title:'Compra · A',total:99999}
+]}]);
+assert.deepEqual(Array.from(imported,x=>[x.date,x.total]),[['2026-12-14',120],['2026-12-11',110],['2025-10-02',100]]);
+assert.equal(context.portfolioPeriod([{date:'2026-12-14',current:120}],imported,'1y',new Date('2026-12-14T12:00:00')).change,null);
+assert.equal(context.portfolioPeriod([{date:'2026-12-14',current:120}],imported,'week',new Date('2026-12-14T12:00:00')).change,null);
+console.log('PASS: explicit global valuations extend portfolio history without operation totals');
 const base=[{date:'2026-12-04',total:1000}];
 const result=(current,transactions)=>context.portfolioPeriod([{date:'2026-12-11',current,transactions}],base,'week',now);
 assert.equal(result(2000,[{type:'buy',amount:1000,date:'2026-12-07'}]).change,0);

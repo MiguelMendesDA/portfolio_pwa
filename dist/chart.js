@@ -1,6 +1,7 @@
 let chartRange='1y';
-// Rebuild observations from individual valuations; legacy history.total snapshots
-// may contain today's portfolio stamped with a backdated operation date.
+// Rebuild observations from individual valuations and explicit portfolio totals.
+// Legacy operation history.total values may contain today's portfolio stamped
+// with a backdated operation date, so they are excluded.
 function datedPortfolioHistory(portfolios){
   const series=portfolios.flatMap(portfolio=>(portfolio.positions||[]).map(p=>{
     const values=new Map();
@@ -12,7 +13,7 @@ function datedPortfolioHistory(portfolios){
     return {p,values:[...values].sort((a,b)=>a[0].localeCompare(b[0]))};
   }));
   const dates=[...new Set(series.flatMap(s=>s.values.map(v=>v[0])))].sort();
-  return dates.flatMap(date=>{
+  const reconstructed=dates.flatMap(date=>{
     let total=0;
     for(const {p,values} of series){
       const observation=values.filter(v=>v[0]<=date).at(-1);
@@ -29,7 +30,19 @@ function datedPortfolioHistory(portfolios){
       total+=value;
     }
     return series.length?[{date,total}]:[];
-  }).reverse();
+  });
+  // Explicit portfolio totals imported from a statement/Excel are actual
+  // dated observations. Operation entries' legacy totals are not snapshots.
+  if(portfolios.length===1){
+    const portfolio=portfolios[0],byDate=new Map();
+    for(const entry of portfolio.history||[]){
+      if(entry.assetId||entry.transactionId||entry.title!==`Valorização global · ${portfolio.name}`||!Number.isFinite(entry.total)||entry.total<0)continue;
+      if(!byDate.has(entry.date))byDate.set(entry.date,{date:entry.date,total:entry.total});
+    }
+    for(const entry of reconstructed)byDate.set(entry.date,entry);
+    return [...byDate.values()].sort((a,b)=>b.date.localeCompare(a.date));
+  }
+  return reconstructed.reverse();
 }
 const chartRangeLabels={'1y':'1 ano','3y':'3 anos','5y':'5 anos',ytd:'YTD',month:'Mês',week:'Semana',all:'Desde o início'};
 function chartDate(date){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
@@ -50,7 +63,11 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   const currentDate=dates.at(-1),total=positions.reduce((sum,p)=>sum+(Number(p.current)||0),0);
   if(currentDate)byDate.set(currentDate,{date:currentDate,value:total});
   const all=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
-  const baseline=range==='all'?all[0]:all.filter(p=>p.date<=cutoff).at(-1)||all.find(p=>p.date>=cutoff);
+  let baseline=range==='all'?all[0]:all.filter(p=>p.date<=cutoff).at(-1);
+  // An old valuation cannot stand in for the start of a requested period.
+  const maxLagDays=range==='week'?3:range==='month'?7:30;
+  if(range!=='all'&&baseline&&(new Date(cutoff+'T12:00:00Z')-new Date(baseline.date+'T12:00:00Z'))/86400000>maxLagDays)baseline=null;
+  baseline=baseline||all.find(p=>p.date>=cutoff);
   const points=baseline?all.filter(p=>p.date>=baseline.date):[];
   const end=points.at(-1),partial=range!=='all'&&baseline?.date>cutoff;
   // An observation after the requested start only describes the shorter
