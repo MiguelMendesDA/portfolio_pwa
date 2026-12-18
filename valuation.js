@@ -13,6 +13,17 @@
   dialog.setAttribute('aria-labelledby','valuation-title');
   dialog.innerHTML='<h2 id="valuation-title">Atualizar valor</h2><p id="valuation-name"></p><form><label>Valor total atual <input id="valuation-value" type="number" min="0" step="0.01" inputmode="decimal" required></label><label>Data da avaliação <input id="valuation-date" type="date" required></label><p class="valuation-error" role="alert" hidden></p><div class="valuation-actions"><button type="button" class="ghost-btn" data-cancel>Cancelar</button><button type="submit" class="primary-btn">Guardar valor</button></div></form>';
   document.body.appendChild(dialog);
+  const globalDialog=document.createElement('dialog');
+  globalDialog.className='valuation-dialog';
+  globalDialog.setAttribute('aria-labelledby','global-valuation-title');
+  globalDialog.innerHTML='<h2 id="global-valuation-title">Atualizar total do portfólio</h2><p>Regista o valor total do portfólio numa data, sem atualizar as posições individualmente.</p><form><label>Valor total do portfólio <input type="number" min="0" step="0.01" inputmode="decimal" required></label><label>Data da avaliação <input type="date" required></label><p class="valuation-error" role="alert" hidden></p><div class="valuation-actions"><button type="button" class="ghost-btn" data-global-cancel>Cancelar</button><button type="submit" class="primary-btn">Guardar total</button></div></form>';
+  document.body.appendChild(globalDialog);
+  const globalButton=document.createElement('button');globalButton.type='button';globalButton.className='ghost-btn';globalButton.textContent='↗ Atualizar total do portfólio';
+  document.querySelector('.holdings-tools').appendChild(globalButton);
+  const globalForm=globalDialog.querySelector('form'),globalValue=globalForm.querySelector('input[type=number]'),globalDate=globalForm.querySelector('input[type=date]'),globalError=globalDialog.querySelector('.valuation-error');
+  globalButton.onclick=()=>{if(combinedView){toast('Seleciona primeiro um portfólio individual.');return}globalValue.value=Number(state.positions.reduce((sum,p)=>sum+Number(p.current||0),0)).toFixed(2);globalDate.value=previousBusinessDay();globalError.hidden=true;globalDialog.showModal();globalValue.focus();globalValue.select()};
+  globalDialog.querySelector('[data-global-cancel]').onclick=()=>globalDialog.close();
+  globalForm.onsubmit=event=>{event.preventDefault();const amount=Number(globalValue.value),date=globalDate.value;if(!Number.isFinite(amount)||amount<0||!date){globalError.textContent='Introduz um valor e uma data válidos.';globalError.hidden=false;return}const portfolio=activePortfolio(),entry={id:crypto.randomUUID(),recordedAt:new Date().toISOString(),title:'Valorização global · '+portfolio.name,detail:'Avaliação global manual · total do portfólio',value:amount,total:amount,date};state.history=state.history||[];state.history.unshift(entry);save();globalDialog.close();render();toast('Total do portfólio guardado')};
   const form=dialog.querySelector('form'), value=dialog.querySelector('#valuation-value'), date=dialog.querySelector('#valuation-date'), error=dialog.querySelector('.valuation-error');
   let selectedId=null;
   const calculator=document.createElement('section');calculator.className='valuation-calculator';
