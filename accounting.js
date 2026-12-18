@@ -15,10 +15,15 @@ function transactionRealized(t){
   return roundMoney(Number(t.amount)-(t.type==='sell'?(Number(t.cost)||0):0)-Number(t.costBasisReleased));
 }
 function latestDailyReturn(history=[]){
-  const records=(history||[]).filter(entry=>/^\d{4}-\d{2}-\d{2}$/.test(entry.date||'')&&Number.isFinite(Number(entry.total))&&Number(entry.total)>=0).slice().sort((a,b)=>{
-    const date=b.date.localeCompare(a.date);
-    return date||String(b.recordedAt||b.id||'').localeCompare(String(a.recordedAt||a.id||''));
+  const byDate=new Map();
+  (history||[]).forEach((entry,index)=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(entry.date||'')||!Number.isFinite(Number(entry.total))||Number(entry.total)<0)return;
+    const previous=byDate.get(entry.date),stamp=String(entry.recordedAt||'');
+    // Several asset valuations can be saved on the same day. Keep the final
+    // saved total for that date, which represents the completed portfolio.
+    if(!previous||stamp>previous.stamp||(stamp===previous.stamp&&index>previous.index))byDate.set(entry.date,{entry,stamp,index});
   });
+  const records=[...byDate.values()].map(item=>item.entry).sort((a,b)=>b.date.localeCompare(a.date));
   if(records.length<2)return null;
   const latest=records[0],previous=records[1],difference=roundMoney(Number(latest.total)-Number(previous.total));
   return {latest,previous,difference,percentage:Number(previous.total)>0?difference/Number(previous.total)*100:null};
