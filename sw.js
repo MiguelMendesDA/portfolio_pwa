@@ -1,6 +1,6 @@
-const CACHE='patrimonio-v58';
+const CACHE='patrimonio-v59';
 const FILES=['./','index.html','styles.css','responsive.css','dashboard.css','app.js','accounting.js','accounting-ui.js','sector.js','company-details.js','chart.js','purchase-date.js','operations.js','dashboard.js','valuation.js','average-price.js','portfolio.js','history.js','zoom-lock.js','app-updates.js','manifest.json','sw.js'];
-FILES.push('statistics.js','income.js','import.js','data-corrections.js');
+FILES.push('statistics.js','income.js','import.js','data-corrections.js','tax.js');
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('patrimonio-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{if(event.request.method!=='GET'||new URL(event.request.url).origin!==location.origin)return;event.respondWith(fetch(event.request,{cache:'no-cache'}).then(async response=>{if(response.ok){const copy=response.clone();await caches.open(CACHE).then(cache=>cache.put(event.request,copy)).catch(()=>{})}return response}).catch(()=>caches.match(event.request).then(response=>response||(event.request.mode==='navigate'?caches.match('index.html'):Response.error()))))});
