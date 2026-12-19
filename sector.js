@@ -15,7 +15,10 @@ function allocationGroups(positions,mode){
   return [...groups.values()].filter(group=>group.value>0).sort((a,b)=>b.value-a.value);
 }
 function renderAllocation(){
-  const positions=state.positions,total=positions.reduce((sum,x)=>sum+(Number(x.current)||0),0);
+  const portfolios=combinedView?combinedPortfolios():[activePortfolio()],positions=portfolios.flatMap(portfolio=>(portfolio.positions||[]).map(position=>{
+    const latest=(portfolio.history||[]).filter(entry=>entry.assetId===position.id&&!entry.transactionId&&/^(Atualizado|Adicionado) · /.test(entry.title||'')&&/^\d{4}-\d{2}-\d{2}$/.test(entry.date||'')&&Number.isFinite(Number(entry.value))).sort((a,b)=>b.date.localeCompare(a.date)||String(b.recordedAt||'').localeCompare(String(a.recordedAt||'')))[0];
+    return latest&&(!position.date||latest.date>=position.date)?{...position,current:Number(latest.value)}:position;
+  })),total=positions.reduce((sum,x)=>sum+(Number(x.current)||0),0);
   const entries=allocationGroups(positions,allocationMode);
   document.querySelector('#allocation-title').textContent={type:'Alocação por tipo',sector:'Alocação por setor',company:'Alocação por empresa'}[allocationMode];
   let cursor=0;

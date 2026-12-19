@@ -126,8 +126,8 @@ function dailyReturns(positions,history,year,month){
     const previous=records.filter(r=>r.date<finish.date).at(-1);if(!previous||finish.date===previous.date)continue;
     const duration=time(finish.date)-time(previous.date);let net=0,weighted=0;
     for(const t of transactions){if(!validDate(t.date)||t.date<=previous.date||t.date>finish.date)continue;const amount=Number(t.amount),cost=Number(t.cost)||0;if(!Number.isFinite(amount)||amount<0)continue;const flow=typeof transactionExternal==='function'?transactionExternal(t):0;net+=flow;weighted+=flow*(time(finish.date)-time(t.date))/duration}
-    const denominator=previous.value+weighted,value=denominator>0?(finish.value-previous.value-net)/denominator*100:null;
-    result.push({date:finish.date,value});
+    const difference=finish.value-previous.value-net,denominator=previous.value+weighted,value=denominator>0?difference/denominator*100:null;
+    result.push({date:finish.date,difference:roundMoney(difference),value});
   }
   return result;
 }
