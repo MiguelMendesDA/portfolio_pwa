@@ -15,9 +15,9 @@ if(activePortfolio()){state.activePortfolioId=activePortfolio().id;state.positio
 const PRIVACY_KEY='patrimonio-hide-currency-v1';let hideCurrencyValues=localStorage.getItem(PRIVACY_KEY)==='true';
 const formatMoney=n=>new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(Number(n)||0);
 const formatCurrency=(n,currency='EUR',options={})=>new Intl.NumberFormat('pt-PT',{style:'currency',currency,...options}).format(Number(n)||0);
-const money=n=>hideCurrencyValues?'•••• €':formatMoney(n);
-const currencyMoney=(n,currency='EUR',options={})=>hideCurrencyValues?`•••• ${currency}`:formatCurrency(n,currency,options);
-const displayCurrencyText=value=>hideCurrencyValues?String(value??'').replace(/[+-]?\s*(?:\d[\d.,\s]*\s*(?:€|EUR|USD)|(?:€|EUR|USD)\s*[+-]?\s*\d[\d.,\s]*)/gi,'••••'):String(value??'');
+const money=n=>formatMoney(n);
+const currencyMoney=(n,currency='EUR',options={})=>formatCurrency(n,currency,options);
+const displayCurrencyText=value=>String(value??'');
 const pct=(n,sign=true)=>(sign&&n>=0?'+ ':'')+new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+'%';
 const dateFmt=d=>new Intl.DateTimeFormat('pt-PT',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(d+'T12:00:00'));
 let combinedView=false;
