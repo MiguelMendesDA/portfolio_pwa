@@ -5,23 +5,24 @@ let chartRange='1y';
 function datedPortfolioHistory(portfolios){
   const series=portfolios.flatMap(portfolio=>(portfolio.positions||[]).map(p=>{
     const values=new Map();
+    const firstActivityDate=(p.transactions||[]).filter(t=>!t.excludedFromCalculations&&['buy','deposit'].includes(t.type)&&/^\d{4}-\d{2}-\d{2}$/.test(t.date||'')).map(t=>t.date).sort()[0]||null;
     for(const h of portfolio.history||[]){
       if(h.assetId!==p.id||h.transactionId||!/^(Atualizado|Adicionado) · /.test(h.title||'')||!Number.isFinite(h.value)||values.has(h.date))continue;
       values.set(h.date,h.value);
     }
     if(p.date&&Number.isFinite(Number(p.current)))values.set(p.date,Number(p.current));
-    return {p,values:[...values].sort((a,b)=>a[0].localeCompare(b[0]))};
+    return {p,values:[...values].sort((a,b)=>a[0].localeCompare(b[0])),firstActivityDate};
   }));
   const dates=[...new Set(series.flatMap(s=>s.values.map(v=>v[0])))].sort();
   const reconstructed=dates.flatMap(date=>{
     let total=0;
-    for(const {p,values} of series){
+    for(const {p,values,firstActivityDate} of series){
       const observation=values.filter(v=>v[0]<=date).at(-1);
-      if(!observation)return [];
-      let value=observation[1];
+      if(!observation&&(!firstActivityDate||date>=firstActivityDate))return [];
+      let value=observation?observation[1]:0;
       for(const t of p.transactions||[]){
         if(t.excludedFromCalculations)continue;
-        if(t.date<=observation[0]||t.date>date)continue;
+        if((observation&&t.date<=observation[0])||t.date>date)continue;
         if(t.type==='buy')value+=Number(t.amount);
         else if(t.type==='sell')value-=Number(t.amount);
         else if(t.type==='withdrawal')value-=Number(t.amount)+Number(t.cost||0);
