@@ -1,0 +1,5 @@
+.privacy-toggle{display:flex;align-items:center;gap:9px;margin-left:auto;color:var(--ink);font-size:12px;white-space:nowrap;cursor:pointer}
+.privacy-toggle input{width:18px;height:18px;margin:0;accent-color:var(--green)}
+body.privacy-active input[data-money-field]{color:transparent!important;-webkit-text-fill-color:transparent;caret-color:transparent;text-shadow:0 0 8px var(--white)}
+body.privacy-active input[data-money-field]::placeholder{color:transparent}
+@media(max-width:640px){.privacy-toggle{margin-left:46px}}

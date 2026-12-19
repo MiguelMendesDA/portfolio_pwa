@@ -26,7 +26,7 @@ function allocationPeriod(rows,range,now=new Date()){
   const dialog=document.createElement('dialog');dialog.className='valuation-dialog company-dialog';dialog.setAttribute('aria-labelledby','company-title');
   dialog.innerHTML='<div class="company-heading"><h2 id="company-title"></h2><button type="button" class="ghost-btn" aria-label="Fechar detalhes">✕</button></div><p data-company-scope></p><div class="company-ranges" aria-label="Período dos detalhes"></div><div data-company-content></div>';
   document.body.appendChild(dialog);dialog.querySelector('button').onclick=()=>dialog.close();
-  const amount=(value,currency)=>new Intl.NumberFormat('pt-PT',{style:'currency',currency}).format(value);
+  const amount=(value,currency)=>currencyMoney(value,currency);
   let selectedRange='current',selectedMatches=[];
   const ranges={current:'Posição atual',ytd:'YTD',month:'Mês',week:'Semana','1y':'1Y','3y':'3Y','5y':'5Y'};
   const rangeControls=dialog.querySelector('.company-ranges');

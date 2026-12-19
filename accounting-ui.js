@@ -43,7 +43,7 @@
     const gain=document.querySelector('#total-gain');gain.textContent=!totals.resultKnown?'Resultado acumulado por reconciliar':formatted(totals.result)+' · resultado acumulado';gain.classList.toggle('negative',totals.resultKnown&&totals.result<0);
     const portfolioHistory=combinedView?[]:datedPortfolioHistory([activePortfolio()]),dailySeries=combinedView?[]:dailyReturnSeries([...state.positions,{current:0,transactions:activePortfolio().archivedTransactions||[]}],portfolioHistory),daily=dailySeries.at(-1);
     dailyReturnElement.textContent=daily?`Diário: ${formatted(daily.difference)} · ${daily.value===null?'—':pct(daily.value)}`:'Diário: aguardando 2 registos';dailyReturnElement.classList.toggle('negative',!!daily&&daily.difference<0);dailyReturnElement.classList.toggle('positive',!!daily&&daily.difference>=0);dailyReturnElement.title=daily?`Diferença entre ${dateFmt(daily.previousDate)} e ${dateFmt(daily.date)}`:'São necessários dois registos com valor total.';
-    controls.querySelector('[data-cash]').textContent=['EUR','USD'].map(currency=>currency+': '+new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2}).format(Number(availableCash(currency)?.current||0))).join(' · ');
+    controls.querySelector('[data-cash]').textContent=['EUR','USD'].map(currency=>currency+': '+(hideCurrencyValues?'••••':new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2}).format(Number(availableCash(currency)?.current||0)))).join(' · ');
     controls.querySelector('button').disabled=combinedView;
   }
   const originalRender=render;render=function(){originalRender();update()};update();

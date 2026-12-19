@@ -9,11 +9,11 @@ function portfolioHistoryEntries(positions, history) {
       const activity = history.find(h => !used.has(h) && (
         transaction.id && h.transactionId === transaction.id ||
         !h.transactionId && h.title === title && h.date === transaction.date &&
-        h.detail?.startsWith(money(transaction.amount))
+        h.detail?.startsWith(formatMoney(transaction.amount))
       ));
       if (activity) used.add(activity);
       entries.push({asset,transaction,activity,date:transaction.date,title,
-        detail:`${money(transaction.amount)} · Custos: ${money(transaction.cost)}${transaction.units != null ? ` · ${transaction.units} UP` : ''}${['sell','withdrawal'].includes(transaction.type)?' · Resultado realizado: '+(transactionRealized(transaction)===null?'por reconciliar':money(transactionRealized(transaction))):''}`});
+      detail:`${money(transaction.amount)} · Custos: ${money(transaction.cost)}${transaction.units != null ? ` · ${transaction.units} UP` : ''}${['sell','withdrawal'].includes(transaction.type)?' · Resultado realizado: '+(transactionRealized(transaction)===null?'por reconciliar':money(transactionRealized(transaction))):''}`});
     }
   }
   for (const activity of history) {
@@ -60,7 +60,7 @@ let showAssetHistory;
     for(const t of activePortfolio().archivedTransactions||[]){if(t.excludedFromCalculations||t.hiddenFromHistory||t.manualIncome)continue;entries.push({transaction:t,archived:true,date:t.date,title:'Operação arquivada · '+({buy:'Compra',sell:'Venda',withdrawal:'Levantamento'}[t.type]||t.type),detail:money(t.amount)})}
     entries=entries.filter(e=>!filter.value||e.asset?.id===filter.value).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
     toolbar.querySelector('p').textContent = `${entries.length} registos · Mais recentes primeiro`;
-    document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date"><small>${e.transaction?'Data da operação':'Data do registo'}</small><strong>${esc(e.date ? dateFmt(e.date) : 'Sem data')}</strong></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(e.detail)}</p>${e.transaction?.note?`<p>${esc(e.transaction.note)}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button> <button type="button" class="text-btn danger-btn" data-history-delete="${i}">Eliminar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
+    document.querySelector('#history-list').innerHTML = entries.length ? entries.map((e,i)=>`<article class="history-entry"><div class="history-date"><small>${e.transaction?'Data da operação':'Data do registo'}</small><strong>${esc(e.date ? dateFmt(e.date) : 'Sem data')}</strong></div><div class="history-marker"></div><div><h4>${esc(e.title)}</h4><p>${esc(displayCurrencyText(e.detail))}</p>${e.transaction?.note?`<p>${esc(displayCurrencyText(e.transaction.note))}</p>`:''}<button type="button" class="text-btn" data-history-edit="${i}">Editar registo</button> <button type="button" class="text-btn danger-btn" data-history-delete="${i}">Eliminar registo</button></div></article>`).join('') : '<p>Ainda não existem registos para este ativo.</p>';
   }
   function removeEntry(entry) {
     if(combinedView || !entry)return;
@@ -135,7 +135,7 @@ let showAssetHistory;
       if(!input('costBasis').disabled){t.costBasisReleased=input('costBasis').value===''?null:Number(input('costBasis').value);if(t.costBasisReleased!==null)delete t.basisUnallocated;}
       Object.assign(t,{date,amount,cost:Number(input('cost').value),note,editedAt:new Date().toISOString()});
       if(t.units!=null)t.units=Number(input('units').value);
-      if(h){h.date=date;h.detail=`${money(amount)} · Custos: ${money(t.cost)}${t.units!=null?' · '+t.units+' UP':''}`}
+      if(h){h.date=date;h.detail=`${formatMoney(amount)} · Custos: ${formatMoney(t.cost)}${t.units!=null?' · '+t.units+' UP':''}`}
     } else {h.date=date;h.value=amount;h.detail=note;h.editedAt=new Date().toISOString()}
     // A snapshot total cannot be reconstructed from a corrected historical record.
     if(h)delete h.total;
