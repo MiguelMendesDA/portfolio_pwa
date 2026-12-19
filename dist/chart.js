@@ -61,7 +61,7 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   for(const entry of history||[]){if(validDate(entry.date)&&typeof entry.total==='number'&&Number.isFinite(entry.total)&&entry.total>=0&&!byDate.has(entry.date))byDate.set(entry.date,{date:entry.date,value:entry.total})}
   const dates=positions.map(p=>p.date).filter(validDate).sort();
   const currentDate=dates.at(-1),total=positions.reduce((sum,p)=>sum+(Number(p.current)||0),0);
-  if(currentDate)byDate.set(currentDate,{date:currentDate,value:total});
+  if(currentDate&&!byDate.has(currentDate))byDate.set(currentDate,{date:currentDate,value:total});
   const all=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
   let baseline=range==='all'?all[0]:all.filter(p=>p.date<=cutoff).at(-1);
   // An old valuation cannot stand in for the start of a requested period.
@@ -138,11 +138,11 @@ function drawPortfolioChart(){
   const period=portfolioPeriod([...state.positions,{current:0,transactions:selected.flatMap(p=>p.archivedTransactions||[])}],history,chartRange);
   const totals=accountingTotals(state.positions,selected.flatMap(p=>p.archivedTransactions||[]),confirmedPortfolioCapital(selected));
   const simple=chartRange==='all';
-  const change=simple?(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null):combinedView?null:period.change;
+  const change=simple?(period.change!==null?period.change:(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null)):combinedView?null:period.change;
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
   label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');
-  const explanation=simple?(totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial: retorno apenas neste intervalo':''}`;
-  document.querySelector('.variation-description').textContent=simple?'Retorno simples · sem ponderação temporal':period.partial?'Faltam avaliações no início do período':'Rendibilidade estimada · ajustada a movimentos';
+  const explanation=simple?(period.change!==null?'Rendibilidade desde o início · ajustada aos movimentos registados':totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial: retorno apenas neste intervalo':''}`;
+  document.querySelector('.variation-description').textContent=simple&&period.change!==null?'Rendibilidade estimada · ajustada a movimentos':simple?'Resultado simples · capital original insuficiente':period.partial?'Faltam avaliações no início do período':'Rendibilidade estimada · ajustada a movimentos';
   note.textContent=explanation;
   for(const selector of ['#variation-value','#variation-chip']){
     const element=document.querySelector(selector);element.textContent=change===null?'—':pct(change);
