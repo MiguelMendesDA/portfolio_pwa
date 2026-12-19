@@ -89,8 +89,10 @@ function portfolioPeriod(positions,history,range,now=new Date()){
   }
   const denominator=sufficient?baseline.value+weightedFlows:0;
   const change=sufficient&&denominator>0?(end.value-baseline.value-netFlows)/denominator*100:null;
+  const durationDays=baseline&&end?(new Date(end.date+'T12:00:00Z')-new Date(baseline.date+'T12:00:00Z'))/86400000:0;
+  const annualized=change!==null&&durationDays>0&&change>-100?(Math.pow(1+change/100,365.25/durationDays)-1)*100:null;
   const reason=partial?`Histórico completo apenas desde ${baseline.date}; faltam avaliações para este período`:!sufficient?'Histórico insuficiente':denominator<=0?'Capital de referência insuficiente':'';
-  return {points,baseline,end,partial,change,netFlows,cutoff,reason};
+  return {points,baseline,end,partial,change,annualized,netFlows,cutoff,reason};
 }
 function monthlyReturns(positions,history,now=new Date()){
   const year=now.getFullYear(),today=chartDate(now),validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date<=today,records=[];
@@ -142,7 +144,7 @@ function drawPortfolioChart(){
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
   label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');
   const explanation=simple?(period.change!==null?'Rendibilidade desde o início · ajustada aos movimentos registados':totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial: retorno apenas neste intervalo':''}`;
-  document.querySelector('.variation-description').textContent=simple&&period.change!==null?'Rendibilidade estimada · ajustada a movimentos':simple?'Resultado simples · capital original insuficiente':period.partial?'Faltam avaliações no início do período':'Rendibilidade estimada · ajustada a movimentos';
+  document.querySelector('.variation-description').textContent=simple&&period.annualized!==null?'Retorno total desde o início · anualizado: '+pct(period.annualized)+'/ano':simple&&period.change!==null?'Rendibilidade estimada · ajustada a movimentos':simple?'Resultado simples · capital original insuficiente':period.partial?'Faltam avaliações no início do período':'Rendibilidade estimada · ajustada a movimentos';
   note.textContent=explanation;
   for(const selector of ['#variation-value','#variation-chip']){
     const element=document.querySelector(selector);element.textContent=change===null?'—':pct(change);
