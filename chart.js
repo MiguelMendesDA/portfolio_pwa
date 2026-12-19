@@ -96,7 +96,7 @@ function monthlyReturns(positions,history,now=new Date()){
   const year=now.getFullYear(),today=chartDate(now),validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&date<=today,records=[];
   for(const entry of history||[])if(validDate(entry.date)&&Number.isFinite(Number(entry.total))&&Number(entry.total)>=0)records.push({date:entry.date,value:Number(entry.total)});
   const currentDate=positions.map(p=>p.date).filter(validDate).sort().at(-1),current=positions.reduce((sum,p)=>sum+Number(p.current||0),0);
-  if(currentDate)records.push({date:currentDate,value:current});
+  if(currentDate&&!records.some(record=>record.date===currentDate))records.push({date:currentDate,value:current});
   records.sort((a,b)=>a.date.localeCompare(b.date));
   const months=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],transactions=positions.flatMap(p=>p.transactions||[]),result=[];
   for(let month=0;month<12;month++){
@@ -116,7 +116,7 @@ function dailyReturns(positions,history,year,month){
   const validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||''),records=[];
   for(const entry of history||[])if(validDate(entry.date)&&Number.isFinite(Number(entry.total))&&Number(entry.total)>=0)records.push({date:entry.date,value:Number(entry.total)});
   const currentDate=positions.map(p=>p.date).filter(validDate).sort().at(-1),current=positions.reduce((sum,p)=>sum+Number(p.current||0),0);
-  if(currentDate)records.push({date:currentDate,value:current});
+  if(currentDate&&!records.some(record=>record.date===currentDate))records.push({date:currentDate,value:current});
   records.sort((a,b)=>a.date.localeCompare(b.date));
   const start=`${year}-${String(month+1).padStart(2,'0')}-01`,end=`${year}-${String(month+1).padStart(2,'0')}-${String(new Date(year,month+1,0).getDate()).padStart(2,'0')}`,transactions=positions.flatMap(p=>p.transactions||[]),result=[];
   const time=date=>new Date(date+'T12:00:00Z').getTime();
