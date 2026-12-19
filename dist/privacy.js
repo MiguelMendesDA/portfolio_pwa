@@ -17,7 +17,7 @@
       if(last<text.length)fragment.append(text.slice(last));node.parentNode.replaceChild(fragment,node);
     }
   };
-  const sync=()=>{if(toggle)toggle.checked=hideCurrencyValues;if(quick){quick.setAttribute('aria-pressed',String(hideCurrencyValues));quick.setAttribute('aria-label',hideCurrencyValues?'Mostrar valores':'Ocultar valores');quick.textContent=hideCurrencyValues?'◉':'◌'}applyBlur()};
+  const sync=()=>{if(toggle)toggle.checked=hideCurrencyValues;if(quick)quick.checked=hideCurrencyValues;applyBlur()};
   const markMoneyInputs=()=>document.querySelectorAll('input[type="number"]').forEach(input=>{
     const label=(input.closest('label')?.textContent||'').toLocaleLowerCase('pt-PT');
     if(/valor|investid|custo|capital|montante|preço/.test(label)&&!/quantidade|unidades|\bup\b|taxa|percentagem|%/.test(label))input.dataset.moneyField='';
@@ -25,20 +25,14 @@
   markMoneyInputs();
   let applying=false;
   new MutationObserver(()=>{if(applying)return;markMoneyInputs();applying=true;applyBlur();applying=false}).observe(document.body,{childList:true,subtree:true});
-  const change=()=>{
-    hideCurrencyValues=toggle?toggle.checked:!hideCurrencyValues;
+  const change=source=>{
+    hideCurrencyValues=source.checked;
     localStorage.setItem(PRIVACY_KEY,String(hideCurrencyValues));
     sync();
     render();
     toast(hideCurrencyValues?'Valores monetários ocultos':'Valores monetários visíveis');
   };
-  if(toggle)toggle.addEventListener('change',()=>{
-    hideCurrencyValues=toggle.checked;
-    localStorage.setItem(PRIVACY_KEY,String(hideCurrencyValues));
-    sync();
-    render();
-    toast(hideCurrencyValues?'Valores monetários ocultos':'Valores monetários visíveis');
-  });
-  if(quick)quick.addEventListener('click',change);
+  if(toggle)toggle.addEventListener('change',()=>change(toggle));
+  if(quick)quick.addEventListener('change',()=>change(quick));
   sync();
 })();
