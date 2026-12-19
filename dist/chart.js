@@ -36,11 +36,11 @@ function datedPortfolioHistory(portfolios){
   // dated observations. Operation entries' legacy totals are not snapshots.
   if(portfolios.length===1){
     const portfolio=portfolios[0],byDate=new Map();
+    for(const entry of reconstructed)byDate.set(entry.date,entry);
     for(const entry of portfolio.history||[]){
       if(entry.assetId||entry.transactionId||entry.title!==`Valorização global · ${portfolio.name}`||!Number.isFinite(entry.total)||entry.total<0)continue;
-      if(!byDate.has(entry.date))byDate.set(entry.date,{date:entry.date,total:entry.total});
+      byDate.set(entry.date,{date:entry.date,total:entry.total});
     }
-    for(const entry of reconstructed)byDate.set(entry.date,entry);
     return [...byDate.values()].sort((a,b)=>b.date.localeCompare(a.date));
   }
   return reconstructed.reverse();
