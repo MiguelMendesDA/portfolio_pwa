@@ -1,6 +1,7 @@
 (() => {
   const date=document.querySelector('.topbar .eyebrow');
   date.textContent=new Intl.DateTimeFormat('pt-PT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date()).toLocaleUpperCase('pt-PT');
+  const contentGrid=document.querySelector('.content-grid'),positionsPanel=document.querySelector('#overview-view .positions-panel'),recentPanel=document.querySelector('.recent-panel');if(contentGrid&&positionsPanel&&recentPanel){positionsPanel.after(recentPanel);contentGrid.style.gridTemplateColumns='1fr'}
   const last=document.querySelector('#last-updated');
   const hint=document.createElement('span');hint.className='chart-hint';document.querySelector('.total-card').appendChild(hint);
   const heatmap=document.createElement('section');heatmap.className='panel monthly-heatmap-panel';heatmap.innerHTML='<div class="panel-heading"><div><h3 data-heatmap-title>Retorno mensal</h3><p data-heatmap-subtitle>Variação estimada de cada mês, ajustada aos movimentos registados</p></div><div class="heatmap-controls"><button type="button" class="ghost-btn heatmap-back" hidden>← Meses</button><label class="heatmap-year-picker">Ano<select aria-label="Ano do heatmap"></select></label></div></div><div class="monthly-heatmap" role="list" aria-label="Retornos mensais"></div><p class="heatmap-note" data-heatmap-note>Clica num mês para ver os retornos diários.</p>';document.querySelector('.content-grid').after(heatmap);

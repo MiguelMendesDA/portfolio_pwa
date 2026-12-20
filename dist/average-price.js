@@ -18,8 +18,8 @@
         const valid=position&&!position.costBasisUnknown&&(position.type==='stock'||position.type==='insurance')&&Number.isFinite(units)&&units>0&&Number.isFinite(invested)&&invested>=0;
         const cell=document.createElement('td');cell.className='value';
         const currency=['EUR','USD'].includes(position?.currency)?position.currency:'EUR';
-        cell.textContent=valid?currencyMoney(invested/units,currency,{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
-        cell.title=valid?'Capital investido restante ÷ UP registadas':'Preço médio indisponível: quantidade de UP não registada';
+        cell.textContent=position?.type==='apartment'?'':valid?currencyMoney(invested/units,currency,{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
+        cell.title=position?.type==='apartment'?'':valid?'Capital investido restante ÷ UP registadas':'Preço médio indisponível: quantidade de UP não registada';
         row.insertBefore(cell,id==='positions-body'?row.lastElementChild:row.lastElementChild.previousElementSibling);
         const headers=[...row.closest('table').querySelectorAll('thead th')];
         [...row.cells].forEach((td,i)=>{td.dataset.label=headers[i]?.textContent||''});
