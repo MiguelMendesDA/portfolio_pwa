@@ -5,7 +5,7 @@ function portfolioHistoryEntries(positions, history) {
   for (const asset of positions) {
     for (const transaction of asset.transactions || []) {
       if(transaction.hiddenFromHistory||transaction.excludedFromCalculations)continue;
-      const title = `${titles[transaction.type] || 'Operação'} · ${asset.name}`;
+      const title = `${transaction.subtype === 'tranche' ? 'Tranche' : titles[transaction.type] || 'Operação'} · ${asset.name}`;
       const activity = history.find(h => !used.has(h) && (
         transaction.id && h.transactionId === transaction.id ||
         !h.transactionId && h.title === title && h.date === transaction.date &&

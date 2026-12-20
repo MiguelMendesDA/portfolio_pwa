@@ -61,7 +61,7 @@
   const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='ghost-btn';historyButton.textContent='Ver histórico';dialog.querySelector('.valuation-actions').prepend(historyButton);historyButton.onclick=()=>{dialog.close();showAssetHistory(selectedId)};
   const transact=document.createElement('button');transact.type='button';transact.className='ghost-btn';transact.textContent='Reforçar / nova transação';
   dialog.querySelector('.valuation-actions').prepend(transact);
-  transact.onclick=()=>{if(combinedView)return;dialog.close();openModal(selectedId);const kind=document.querySelector('#operation-kind');kind.value='buy';kind.dispatchEvent(new Event('change'));document.querySelector('#modal-title').textContent='Nova transação';document.querySelector('#operation-value').focus()};
+  transact.onclick=()=>{if(combinedView)return;const position=state.positions.find(p=>p.id===selectedId);dialog.close();openModal(selectedId);const kind=document.querySelector('#operation-kind');kind.value='buy';kind.dispatchEvent(new Event('change'));document.querySelector('#modal-title').textContent=position?.type==='apartment'?'Adicionar tranche':'Nova transação';document.querySelector('#operation-value').focus()};
   const deletionError=document.createElement('p');deletionError.className='valuation-error';deletionError.setAttribute('role','alert');deletionError.hidden=true;document.querySelector('#position-form .form-actions').before(deletionError);
   function deletionFailure(message){error.textContent=message;error.hidden=false;deletionError.textContent=message;deletionError.hidden=false;deletionError.scrollIntoView({block:'nearest'});return false}
   function removeAsset(id){
