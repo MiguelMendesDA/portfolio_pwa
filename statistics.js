@@ -1,3 +1,7 @@
+function portfolioAllTimeHigh(portfolios,currency){
+  const scoped=portfolios.map(portfolio=>({...portfolio,positions:(portfolio.positions||[]).filter(position=>(position.currency||'EUR')===currency)}));
+  return datedPortfolioHistory(scoped).reduce((highest,entry)=>!highest||Number(entry.total)>Number(highest.total)?entry:highest,null);
+}
 function portfolioStatistics(portfolios){
   const rows=portfolios.flatMap(portfolio=>(portfolio.positions||[]).map(position=>({portfolio,position})));
   return [...new Set([...rows.map(r=>r.position.currency||'EUR'),...portfolios.flatMap(p=>(p.archivedTransactions||[]).map(t=>t.currency||'EUR'))])].sort().map(currency=>{
@@ -7,7 +11,7 @@ function portfolioStatistics(portfolios){
     const largest=ranked.slice().sort((a,b)=>b.current-a.current);
     const performance=ranked.filter(r=>r.gain!==null).sort((a,b)=>b.gain-a.gain);
     const totals=accountingTotals(selected.map(r=>r.position),portfolios.flatMap(p=>p.archivedTransactions||[]).filter(t=>(t.currency||'EUR')===currency),confirmedPortfolioCapital(portfolios,currency));
-    return {currency,total,ranked,largest,performance,totals,topFive:total>0?largest.slice(0,5).reduce((sum,r)=>sum+r.current,0)/total*100:null,positive:ranked.filter(r=>r.gain>0).length,negative:ranked.filter(r=>r.gain<0).length,neutral:ranked.filter(r=>r.gain===0).length,unknown:ranked.filter(r=>r.gain===null).length};
+    return {currency,total,ranked,largest,performance,totals,ath:portfolioAllTimeHigh(portfolios,currency),topFive:total>0?largest.slice(0,5).reduce((sum,r)=>sum+r.current,0)/total*100:null,positive:ranked.filter(r=>r.gain>0).length,negative:ranked.filter(r=>r.gain<0).length,neutral:ranked.filter(r=>r.gain===0).length,unknown:ranked.filter(r=>r.gain===null).length};
   });
 }
 (() => {
@@ -32,7 +36,8 @@ function portfolioStatistics(portfolios){
       const format=n=>currencyMoney(n,group.currency),percent=n=>n===null?'—':pct(n,false);
       const metric=(label,value)=>`<article class="panel"><span class="muted-text">${esc(label)}</span><strong class="stats-number">${esc(value)}</strong></article>`;
       const list=(title,rows,concentration=false)=>`<section class="panel"><h3>${title}</h3>${rows.length?'<ol class="stats-list">'+rows.map(r=>`<li><div><strong>${esc(r.name)}</strong><small>${esc(r.portfolio)}</small></div><div><strong>${esc(concentration?percent(r.weight):format(r.gain))}</strong><small>${esc(concentration?format(r.current):percent(r.percent))}</small></div></li>`).join('')+'</ol>':'<p>Sem posições com resultado apurado.</p>'}</section>`;
-      return `<section class="stats-currency"><h3>${esc(group.currency)}</h3><div class="stats-grid">${metric('Valor atual',format(group.total))}${metric('Posições',String(group.ranked.length))}${metric('Maior posição',percent(group.largest[0]?.weight??null))}${metric('Peso das 5 maiores',percent(group.topFive))}${metric('Resultado acumulado',group.totals.resultKnown?format(group.totals.result):'Por apurar')}${metric('Realizado nas vendas',group.totals.missing?'Por apurar':format(group.totals.realized))}</div><section class="panel stats-distribution"><h3>Ganhos e perdas nas posições atuais</h3><p>${group.positive} positivas · ${group.negative} negativas · ${group.neutral} sem variação · ${group.unknown} por apurar</p></section><div class="stats-lists">${list('Maiores posições',group.largest.slice(0,5),true)}${list('Melhores resultados em euros',group.performance.slice(0,5))}${list('Piores resultados em euros',group.performance.slice().reverse().slice(0,5))}</div></section>`;
+      const athLabel=group.ath?.date?`ATH do fundo · ${dateFmt(group.ath.date)}`:'ATH do fundo';
+      return `<section class="stats-currency"><h3>${esc(group.currency)}</h3><div class="stats-grid">${metric('Valor atual',format(group.total))}${metric(athLabel,group.ath?format(group.ath.total):'Por apurar')}${metric('Posições',String(group.ranked.length))}${metric('Maior posição',percent(group.largest[0]?.weight??null))}${metric('Peso das 5 maiores',percent(group.topFive))}${metric('Resultado acumulado',group.totals.resultKnown?format(group.totals.result):'Por apurar')}${metric('Realizado nas vendas',group.totals.missing?'Por apurar':format(group.totals.realized))}</div><section class="panel stats-distribution"><h3>Ganhos e perdas nas posições atuais</h3><p>${group.positive} positivas · ${group.negative} negativas · ${group.neutral} sem variação · ${group.unknown} por apurar</p></section><div class="stats-lists">${list('Maiores posições',group.largest.slice(0,5),true)}${list('Melhores resultados em euros',group.performance.slice(0,5))}${list('Piores resultados em euros',group.performance.slice().reverse().slice(0,5))}</div></section>`;
     }).join('')+'<p class="subcopy stats-footnote">Os rankings comparam o valor atual com o capital restante e incluem os custos de compra registados. A percentagem é sobre esse capital. Cada posição é apresentada com o seu portfólio; moedas diferentes são analisadas separadamente.</p>';
     const panel=document.createElement('section');panel.className='panel stats-months';panel.innerHTML='<h3>Melhores e piores meses</h3>';
     const history=datedPortfolioHistory(portfolios),now=new Date(),years=[...new Set(history.map(h=>Number(h.date.slice(0,4))))].filter(y=>y<=now.getFullYear());
