@@ -33,7 +33,8 @@
     document.querySelector('#total-label').innerHTML=actionsScope?'PORTFÓLIO DE AÇÕES <span class="info">i</span>':'VALOR TOTAL <span class="info">i</span>';
     document.querySelector('#invested-label').textContent=actionsScope?'DINHEIRO':'CAPITAL NAS POSIÇÕES';
     document.querySelector('#invested-foot').textContent=actionsScope?'Saldo disponível':'Todas as posições';
-    if(actionsScope){document.querySelector('#total-value').textContent=money(actionsTotal);document.querySelector('#total-gain').innerHTML=`${actionsTotal-actionsInvested>=0?'+ ':''}${money(actionsTotal-actionsInvested)} <span>soma das ações</span>`;document.querySelector('#invested-value').textContent=money(cashTotal)}
+    document.querySelector('#cash-invested').hidden=!actionsScope;
+    if(actionsScope){document.querySelector('#total-value').textContent=money(actionsTotal);document.querySelector('#total-gain').innerHTML=`${actionsTotal-actionsInvested>=0?'+ ':''}${money(actionsTotal-actionsInvested)} <span>soma das ações</span>`;document.querySelector('#invested-value').textContent=money(cashTotal);document.querySelector('#cash-invested').textContent='Valor investido: '+money(state.positions.filter(x=>x.accountingCash||x.type==='cash').reduce((s,x)=>s+Number(x.invested||0),0))}
     ['#total-gain'].forEach(sel=>document.querySelector(sel).classList.toggle('negative',actionsScope?actionsTotal<actionsInvested:current<invested));
     drawPortfolioChart();
     const included=combinedView?combinedPortfolios():[activePortfolio()],heatmapPositions=[...(combinedView?included.flatMap(p=>p.positions||[]):state.positions),{current:0,transactions:included.flatMap(p=>p.archivedTransactions||[])}],visiblePositions=(combinedView?included.flatMap(p=>p.positions||[]):state.positions).filter(p=>!p.accountingCash),realEstateView=visiblePositions.length>0&&visiblePositions.every(p=>p.type==='apartment');
