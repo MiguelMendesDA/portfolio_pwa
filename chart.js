@@ -1,4 +1,6 @@
 let chartRange='1y';
+const isActionsScope=portfolio=>String(portfolio?.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()==='acoes';
+const valuationPortfolio=portfolio=>isActionsScope(portfolio)?{...portfolio,positions:(portfolio.positions||[]).filter(p=>!p.accountingCash)}:portfolio;
 // Rebuild observations from individual valuations and explicit portfolio totals.
 // Legacy operation history.total values may contain today's portfolio stamped
 // with a backdated operation date, so they are excluded.
@@ -143,10 +145,7 @@ const chartOriginalRender=render;
 render=function(){chartOriginalRender();drawPortfolioChart()};
 function drawPortfolioChart(){
   const line=document.querySelector('#chart-line'),area=document.querySelector('#chart-area');if(!line||!area)return;
-  const selected=combinedView?combinedPortfolios():[activePortfolio()];
-  const history=datedPortfolioHistory(selected);
-  const period=portfolioPeriod([...state.positions,{current:0,transactions:selected.flatMap(p=>p.archivedTransactions||[])}],history,chartRange);
-  const totals=accountingTotals(state.positions,selected.flatMap(p=>p.archivedTransactions||[]),confirmedPortfolioCapital(selected));
+  const rawSelected=combinedView?combinedPortfolios():[activePortfolio()],selected=rawSelected.map(valuationPortfolio),history=datedPortfolioHistory(selected),valuationPositions=selected.flatMap(p=>p.positions||[]),period=portfolioPeriod([...valuationPositions,{current:0,transactions:selected.flatMap(p=>p.archivedTransactions||[])}],history,chartRange),totals=accountingTotals(valuationPositions,selected.flatMap(p=>p.archivedTransactions||[]),confirmedPortfolioCapital(selected));
   const simple=chartRange==='all';
   const change=simple?(period.change!==null?period.change:(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null)):combinedView?null:period.change;
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
