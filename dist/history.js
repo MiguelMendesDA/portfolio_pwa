@@ -67,14 +67,21 @@ let showAssetHistory;
     const {asset,transaction,activity}=entry;
     if(transaction&&!entry.archived && (!state.positions.includes(asset) || !asset.transactions?.includes(transaction)))return;
     if(!transaction && !(state.history || []).includes(activity))return;
-    if(!confirm(`Eliminar “${entry.title}” de ${entry.date ? dateFmt(entry.date) : 'data desconhecida'}?\n\nA operação deixa de contar no histórico e no retorno. Os valores atuais, as UP e o saldo disponível mantêm-se; podem ser corrigidos no menu Ativos.`))return;
+    if(!confirm(`Eliminar “${entry.title}” de ${entry.date ? dateFmt(entry.date) : 'data desconhecida'}?\n\nA operação deixa de contar no histórico e no retorno. Se afetar o dinheiro disponível, o saldo será também revertido.`))return;
     const previousHistory=state.history, previousTransactions=asset?.transactions;
     const previousHidden=transaction?.hiddenFromHistory,previousExcluded=transaction?.excludedFromCalculations;
+    const cash=transaction&&typeof availableCash==='function'?availableCash(transaction.currency||asset?.currency):null;
+    const previousCash=cash?{current:cash.current,invested:cash.invested,date:cash.date,excludedCashAdjusted:cash.excludedCashAdjusted}:null;
+    if(transaction&&cash){
+      const delta=Number(transactionCash(transaction))||0;
+      if(delta){cash.current=Math.max(0,roundMoney(Number(cash.current||0)-delta));cash.invested=cash.current;cash.excludedCashAdjusted=roundMoney(Number(cash.excludedCashAdjusted||0)+delta)}
+    }
     if(transaction){transaction.hiddenFromHistory=true;transaction.excludedFromCalculations=true}
     state.history=(state.history || []).filter(h=>h!==activity && !(transaction?.id && h.transactionId===transaction.id));
     try {save()} catch {
       state.history=previousHistory;
       if(transaction){if(asset)asset.transactions=previousTransactions;transaction.hiddenFromHistory=previousHidden;transaction.excludedFromCalculations=previousExcluded;}
+      if(cash&&previousCash)Object.assign(cash,previousCash);
       activePortfolio().history=previousHistory;
       toast('Não foi possível guardar a eliminação. Tenta novamente.');return;
     }
