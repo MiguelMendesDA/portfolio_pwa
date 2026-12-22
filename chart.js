@@ -147,10 +147,10 @@ function drawPortfolioChart(){
   const line=document.querySelector('#chart-line'),area=document.querySelector('#chart-area');if(!line||!area)return;
   const rawSelected=combinedView?combinedPortfolios():[activePortfolio()],selected=rawSelected.map(valuationPortfolio),history=datedPortfolioHistory(selected),valuationPositions=selected.flatMap(p=>p.positions||[]),period=portfolioPeriod([...valuationPositions,{current:0,transactions:selected.flatMap(p=>p.archivedTransactions||[])}],history,chartRange),totals=accountingTotals(valuationPositions,selected.flatMap(p=>p.archivedTransactions||[]),confirmedPortfolioCapital(selected));
   const simple=chartRange==='all';
-  const change=simple?(period.change!==null?period.change:(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null)):combinedView?null:period.change;
+  const change=simple?(period.change!==null?period.change:(totals.resultKnown&&totals.netCapital>0?totals.result/totals.netCapital*100:null)):period.change;
   const label=document.querySelector('#variation-label'),note=document.querySelector('#variation-note');
   label.textContent=combinedView?'VARIAÇÃO DO PERÍODO':'VARIAÇÃO · '+chartRangeLabels[chartRange].toLocaleUpperCase('pt-PT');
-  const explanation=simple?(period.change!==null?'Rendibilidade desde o início · ajustada aos movimentos registados':totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):combinedView?'Seleciona um portfólio':period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial: retorno apenas neste intervalo':''}`;
+  const explanation=simple?(period.change!==null?'Rendibilidade desde o início · ajustada aos movimentos registados':totals.historicalResultOnly?'Resultado em euros inclui vendas antigas; falta o capital original para calcular a percentagem.':'Resultado acumulado ÷ capital externo líquido'):period.reason||`${dateFmt(period.baseline.date)} → ${dateFmt(period.end.date)}${period.partial?' · Histórico parcial: retorno apenas neste intervalo':''}`;
   document.querySelector('.variation-description').textContent=simple&&period.annualized!==null?'Retorno total desde o início · anualizado: '+pct(period.annualized)+'/ano':simple&&period.change!==null?'Rendibilidade estimada · ajustada a movimentos':simple?'Resultado simples · capital original insuficiente':period.partial?'Faltam avaliações no início do período':'Rendibilidade estimada · ajustada a movimentos';
   note.textContent=explanation;
   for(const selector of ['#variation-value','#variation-chip']){
@@ -158,9 +158,9 @@ function drawPortfolioChart(){
     element.classList.toggle('positive',change!==null&&change>=0);element.classList.toggle('negative',change!==null&&change<0);
     element.title=explanation+(simple?'':'. Rendibilidade estimada pelo método Modified Dietz. Depende de um histórico completo.');
   }
-  const hint=document.querySelector('.chart-hint');if(hint)hint.textContent=combinedView?'Evolução disponível por portfólio':period.reason||(period.partial?'Histórico parcial':'');
+  const hint=document.querySelector('.chart-hint');if(hint)hint.textContent=period.reason||(period.partial?'Histórico parcial':combinedView?'Variação combinada':'');
   const points=period.points;
-  if(combinedView||!points.length){line.setAttribute('d','');area.setAttribute('d','');return}
+  if(!points.length){line.setAttribute('d','');area.setAttribute('d','');return}
   const values=points.map(p=>p.value),min=Math.min(...values),max=Math.max(...values),spread=max-min||1;
   const first=new Date(points[0].date+'T12:00:00').getTime(),last=new Date(points.at(-1).date+'T12:00:00').getTime();
   const coords=points.map(p=>[last===first?150:(new Date(p.date+'T12:00:00').getTime()-first)/(last-first)*300,55-(p.value-min)/spread*42]);
