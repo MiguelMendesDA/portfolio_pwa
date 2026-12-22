@@ -1,4 +1,4 @@
-const CACHE='patrimonio-v100';
+const CACHE='patrimonio-v102';
 const FILES=['./','index.html','styles.css','responsive.css','dashboard.css','privacy.css','ppr.css','app.js','accounting.js','accounting-ui.js','sector.js','company-details.js','chart.js','purchase-date.js','operations.js','dashboard.js','valuation.js','average-price.js','portfolio.js','history.js','zoom-lock.js','app-updates.js','manifest.json','sw.js'];
 FILES.push('statistics.js','income.js','import.js','data-corrections.js','tax.js','ppr.js','privacy.js');
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
