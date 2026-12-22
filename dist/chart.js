@@ -39,7 +39,9 @@ function datedPortfolioHistory(portfolios){
     for(const entry of reconstructed)byDate.set(entry.date,entry);
     for(const entry of portfolio.history||[]){
       if(entry.assetId||entry.transactionId||entry.title!==`Valorização global · ${portfolio.name}`||!Number.isFinite(entry.total)||entry.total<0)continue;
-      byDate.set(entry.date,{date:entry.date,total:entry.total});
+      // An individual valuation on the same date is the more granular source.
+      // The manual global total only fills dates without a reconstructed sum.
+      if(!byDate.has(entry.date))byDate.set(entry.date,{date:entry.date,total:entry.total});
     }
     return [...byDate.values()].sort((a,b)=>b.date.localeCompare(a.date));
   }
