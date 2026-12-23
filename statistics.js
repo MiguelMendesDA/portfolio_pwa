@@ -1,5 +1,8 @@
 function portfolioAllTimeHigh(portfolios,currency){
-  const scoped=portfolios.map(portfolio=>({...portfolio,positions:(portfolio.positions||[]).filter(position=>(position.currency||'EUR')===currency)}));
+  const scoped=portfolios.map(portfolio=>{
+    const actions=isActionsScope(portfolio);
+    return {...portfolio,positions:(portfolio.positions||[]).filter(position=>(position.currency||'EUR')===currency&&(!actions||!(position.accountingCash||position.type==='cash')))};
+  });
   return datedPortfolioHistory(scoped).reduce((highest,entry)=>!highest||Number(entry.total)>Number(highest.total)?entry:highest,null);
 }
 function portfolioStatistics(portfolios){
